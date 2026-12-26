@@ -1,0 +1,3 @@
+{ "root": true, "env": { "browser": true, "es2022": true }, "parserOptions": { "ecmaVersion": 2022, "sourceType": "script" },
+  "globals": { "CG": "readonly", "globalThis": "readonly" },
+  "rules": { "no-undef": "error", "no-unused-vars": ["warn", { "args": "none" }], "no-dupe-keys": "error", "no-duplicate-case": "error", "no-unreachable": "error", "no-redeclare": "error", "no-self-assign": "error", "no-fallthrough": "warn", "no-cond-assign": "warn", "no-constant-condition": "warn", "no-dupe-else-if": "error", "no-unsafe-negation": "error", "use-isnan": "error", "valid-typeof": "error", "no-sparse-arrays": "warn", "no-loss-of-precision": "error", "no-self-compare": "error", "no-unmodified-loop-condition": "warn", "eqeqeq": ["warn", "smart"] } }

@@ -1,0 +1,18 @@
+{
+  "name": "code-goose-tools",
+  "private": true,
+  "description": "Dev checks for Code Goose. The game itself needs no build and no dependencies.",
+  "scripts": {
+    "validate": "node validate.js",
+    "lint": "eslint --no-eslintrc -c ../.eslintrc.json ../js",
+    "smoke": "node smoke.js --secs 12",
+    "taskbot": "node taskbot.js",
+    "mobile": "node mobile.js",
+    "regress": "node regress.js",
+    "test": "node validate.js && node regress.js && node mobile.js && node smoke.js --secs 12 && node taskbot.js"
+  },
+  "devDependencies": {
+    "eslint": "^8.57.1",
+    "playwright": "^1.63.0"
+  }
+}
