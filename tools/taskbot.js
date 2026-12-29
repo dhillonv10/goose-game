@@ -130,7 +130,19 @@ function bot(id) {
     steal(t) {
       const owned = w.items.find((i) => i.homeNpc && !i.homeNpc.held !== i && i.state === 'floor' && !i.holder && (!t.m.item || vals(t.m.item).includes(i.def.id)) && (!t.m.role || vals(t.m.role).includes(i.homeNpc.role.id)));
       if (owned && owned.homeNpc.held !== owned) { dropHeld(); standAt(owned.x, owned.y, 18); w.gooseGrab(g); if (g.held !== owned) w.pickItem(g, owned); step(2); if (t.done) return; }
-      for (const n of npcOf(t.m)) { if (!n.held || n.beh === 'patient') continue; if (t.m.item && !vals(t.m.item).includes(n.held.def.id)) continue; dropHeld(); n.setState('startled', 1); standAt(n.x, n.y, 20); w.gooseGrab(g); step(2); if (t.done) { n.calm = 10; if (n.state === 'chase') n.endChase(false); return; } } },
+      for (const n of npcOf(t.m)) {
+        if (!n.held || n.beh === 'patient') continue; if (t.m.item && !vals(t.m.item).includes(n.held.def.id)) continue;
+        dropHeld();
+        // snatching works from behind: step in behind the holder (they wander, so try a few times), then from anywhere
+        for (let k = 0; k < 4 && !t.done && n.held; k++) {
+          n.calm = 10; const bx = n.x - Math.cos(n.a) * 22, by = n.y - Math.sin(n.a) * 22;
+          if (walkable(bx, by)) { dropHeld(); tp(bx, by); g.a = Math.atan2(n.y - g.y, n.x - g.x); w.gooseGrab(g); step(2); } else step(20);
+          if (!t.done && g.held) dropHeld(); // grabbed something else lying nearby: let it go, or the next grab would only drop it
+        }
+        if (!t.done && n.held) { dropHeld(); n.setState('startled', 1); standAt(n.x, n.y, 20); w.gooseGrab(g); step(2); }
+        if (t.done) { n.calm = 10; if (n.state === 'chase') n.endChase(false); return; }
+      }
+    },
     caught(t) {
       for (const n of npcOf(t.m)) {
         if (!['staff', 'guard', 'dog'].includes(n.beh)) continue;

@@ -148,7 +148,7 @@ test('rush', 'Goose Rush runs three floors to the end screen and saves a score; 
   eq(errors, [], 'page errors');
 });
 
-test('items', 'needed items respawn, others do not; a wished gift goes to the patient even next to the nest', async (b) => {
+test('items', 'needed items respawn (named ones, and bananas for peel slips), others do not; a wished gift goes to the patient even next to the nest', async (b) => {
   const { page, errors } = await open(b);
   const r = await page.evaluate(() => {
     CG.Main.start('rad-proton'); let w = CG.Main.world; const step = (n) => { for (let i = 0; i < n; i++) w.update(1 / 60); };
@@ -161,11 +161,17 @@ test('items', 'needed items respawn, others do not; a wished gift goes to the pa
     const c2 = w.items.find((i) => i.def.id === 'superhero_cape'), kid = w.npcs.find((n) => n.role.id === 'patient_child');
     g.x = c2.x - 20; g.y = c2.y; g.a = 0; w.pickItem(g, c2); g.x = kid.x - 25; g.y = kid.y; g.a = 0; w.gooseDrop(g);
     const joy = w.tasks.list.find((t) => t.ev === 'joy');
-    return { capes, before, after, holder: c2.holder && c2.holder.role.id, joy: joy && joy.c };
+    // tasks that need a kind of item (a banana for a peel slip, a blade to cut) protect it too
+    CG.Main.start('pav-cafe'); w = CG.Main.world;
+    const bananas = () => w.items.filter((i) => ['banana', 'banana_peel'].includes(i.def.id) && !['gone', 'sunk'].includes(i.state)).length;
+    for (const it of w.items.filter((i) => i.def.id === 'banana')) it.state = 'sunk';
+    step(2); const bananasLost = bananas(); step(60 * 14);
+    return { capes, before, after, holder: c2.holder && c2.holder.role.id, joy: joy && joy.c, bananasLost, bananasBack: bananas() };
   });
   ok(r.capes.includes('floor'), 'needed cape did not respawn: ' + r.capes);
   eq(r.after, r.before - 1, 'an item no task needs should stay gone');
   eq(r.holder, 'patient_child', 'cape holder'); eq(r.joy, 1, 'joy task count');
+  eq([r.bananasLost, r.bananasBack], [0, 1], 'a spare banana after both are lost while a banana-slip task is open');
   eq(errors, [], 'page errors');
 });
 
@@ -245,6 +251,39 @@ test('hud-badge', 'on every device the action buttons and minimap stay clear of 
     eq(errors, [], `${name}: page errors`);
     await ctx.close();
   }
+});
+
+test('gait', 'people and the dog step instead of sliding: planted feet hold the ground, swinging feet lift, legs settle when they stop', async (b) => {
+  const { page, errors } = await open(b);
+  const r = await page.evaluate(() => {
+    CG.Main.start('pav-lobby'); const w = CG.Main.world, out = {};
+    const n = w.npcs.find((n) => n.beh === 'staff' && n.walker), s = n.role.scale || 1;
+    for (const [label, state, speed] of [['walk', 'walk', 60], ['run', 'chase', 125]]) {
+      n.state = state; n.a = 0; n.moving = speed; n.gaitK = 1; n.walk = 0;
+      let x = 0, start = null, body = 0, drift = 0, lifted = 0; const stances = [];
+      for (let i = 0; i < 600; i++) {
+        const moved = speed / 60; x += moved; n.walk += moved / n.strideD();
+        const ft = n.gait(s).feet[0], gx = x + ft.f;
+        lifted = Math.max(lifted, ft.lift);
+        if (ft.lift === 0) { if (start === null) { start = gx; body = x; } drift = Math.max(drift, Math.abs(gx - start)); }
+        else if (start !== null) { stances.push(drift / (x - body)); start = null; drift = 0; }
+      }
+      out[label] = { slide: Math.max(...stances.slice(1)), lifted, stepsPerSec: 2 * speed / n.strideD() };
+    }
+    // stopping: the stride eases out
+    n.state = 'idle'; n.moving = 0; n.gaitK = 1; for (let i = 0; i < 40; i++) n.update(1 / 60);
+    out.settled = n.gaitK;
+    // the dog's paws use the same phase
+    out.dogStride = CG.NPC.prototype.strideD.call(Object.assign(Object.create(CG.NPC.prototype), { beh: 'dog', role: { scale: 1 }, state: 'walk', moving: 60 }));
+    return out;
+  });
+  ok(r.walk.slide < 0.3, `walking: a planted foot slides ${(r.walk.slide * 100).toFixed(0)}% of the distance (want under 30%)`);
+  ok(r.run.slide < 0.3, `running: a planted foot slides ${(r.run.slide * 100).toFixed(0)}% of the distance (want under 30%)`);
+  ok(r.walk.lifted > 2 && r.run.lifted > r.walk.lifted, `swinging feet should lift, higher when running (${r.walk.lifted.toFixed(1)}, ${r.run.lifted.toFixed(1)})`);
+  ok(r.walk.stepsPerSec > 2.5 && r.walk.stepsPerSec < 5, `walking cadence ${r.walk.stepsPerSec.toFixed(2)} steps/s`);
+  ok(r.settled < 0.05, `legs should settle when stopped (stride still ${r.settled.toFixed(2)})`);
+  ok(r.dogStride > 0 && r.dogStride < 32, 'dog stride length');
+  eq(errors, [], 'page errors');
 });
 
 // ---------------------------------------------------------------------------------------------

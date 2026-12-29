@@ -94,3 +94,22 @@ config and these notes were committed. See `CLAUDE.md` for working notes and the
 Taskbot also got two fixes so its results are reliable: it waits for a blade stuck to the MRI to clatter
 off, and it falls back to a puddle in an NPC's path when a wandering NPC dodges its slip setup. All
 125 bonus tasks now complete.
+
+## 7. More natural walking
+
+> The way the characters walk feels super unnatural. Make it a tiny bit more realistic: legs and feet moving
+> naturally, not looking like they're dragging around.
+
+Before, each person's legs were two rectangles that only stretched up and down, with no stride, no lift and
+no knees, so everyone appeared to glide. Now each foot plants on the ground and then swings forward with a
+lift, timed to the distance walked so the feet keep pace with the floor. Knees bend, the body bobs and
+sways with each step, arms swing opposite the legs, chasing staff break into a run with a forward lean,
+and legs ease back to standing when someone stops. The therapy dog trots on bending legs, and the goose's
+swinging foot now lifts off the ground. A `gait` regression test guards it.
+
+Testing turned up a real soft-lock: tasks that need a *kind* of item (a banana for "slip on a banana peel",
+any blade for cut tasks, anything to bonk with) didn't protect those items, so a player who sank or binned
+both bananas could never open the elevator. Those items now respawn like named ones. The taskbot's snatch
+step also stands behind its target now (snatching only works from behind), which removed its last
+intermittent misses.
+

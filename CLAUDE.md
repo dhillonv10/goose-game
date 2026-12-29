@@ -63,13 +63,28 @@ save, ui, main. `objects.js` extends `World.prototype` (as `W`), so it loads aft
   "do X 3 times". Give every emit a stable `key`/`src`.
 - **Scoring.** Chaos uses a combo (actions within 2.5 s, up to ×4) and anti-farm decay per key; joy decays
   per key too. Results add task, clear and time bonuses; stars follow from clear, bonus tasks and target.
-- **Needed items respawn.** If an item a task still needs is destroyed or sunk, a spare appears at its home
-  after 12 s (`W.itemNeeded`, `W.updateRespawns`). Other items stay gone.
+- **Needed items respawn.** If an item an unfinished task still needs is destroyed or sunk, a spare appears at
+  its home after 12 s (`W.itemNeeded`, `W.updateRespawns`). "Needs" covers named items (`m.item`, `m.holds`),
+  patient wishes, keys on floors with badge doors, and kinds of item: any blade for `cut` tasks, any bonker
+  for `bonk` tasks, bananas and peels for banana-slip tasks. Add a rule there for any new task that needs a
+  kind of item, or a player who loses the last one can never clear the floor.
 - **Save data.** `CG.Save.load()` survives corrupt JSON and wrong types. Floor ids are save keys: renaming
   an id orphans its scores. Add a field with a default in `blank()` rather than changing the shape, and
   bump the key only with a migration.
 - **No locks.** Every floor is open (`Save.unlocked()` always returns true), the results screen always offers
   the next floor, `#floor=<id>` opens any floor, and Goose Rush picks from all floors.
+
+## Walking (the gait)
+
+Characters step rather than slide (`NPC.gait()` and `drawBody` in `js/npc.js`). `walk` is the stride phase in
+cycles; `follow()` advances it by distance moved over `strideD()` (32 px a cycle walking, 44 running, 22 for the
+dog, times the role's scale), so cadence follows speed. Each foot is planted for 60% of the cycle (42% running,
+which leaves a flight phase), sliding back under the body at about ground speed, then swings forward with
+a lift. Knees bend toward the walking direction, the body bobs and sways, arms swing opposite the legs (bent when
+running), and chasers lean forward. `gaitK` eases the stride in and out so legs settle when someone stops.
+The dog trots in diagonal pairs; the goose's swinging foot lifts and tips its toes. `regress.js gait` checks that
+a planted foot slides under 30% of the distance (it's about 20% walking and 12% running) and that legs settle.
+To tune the look, change the stride (`S`), lift and `strideD` together, or the feet start skating again.
 
 ## HUD and controls (what the owner asked for)
 
@@ -115,7 +130,7 @@ npm test
 ```
 
 `npm test` runs validate, regress, mobile, smoke and taskbot (taskbot takes a few minutes). Last full results:
-62/62 floors valid; 10/10 regression tests; every mobile device case; 62/62 smoke floors with 0 errors;
+62/62 floors valid; 11/11 regression tests; every mobile device case; 62/62 smoke floors with 0 errors;
 taskbot opened the elevator on 62/62 floors with 0/374 required and 0/125 bonus tasks failed; ESLint
 0 errors and 7 unused-variable warnings. Taskbot fails the run on any required-task miss, closed elevator
 or page error; bonus misses are only reported. NPCs wander at random, so a bot step can miss on one run:

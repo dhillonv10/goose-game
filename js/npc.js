@@ -55,6 +55,10 @@
     }
     isStaff() { return this.beh === 'staff' || this.beh === 'guard'; }
     get speed() { return this.role.speed; }
+    // gait: `walk` is the stride phase in cycles (one cycle = two steps). It advances by distance moved over
+    // the cycle length, so feet keep pace with the ground instead of skating.
+    gaitRun() { return this.state === 'chase' || this.moving > 90; }
+    strideD() { const s = this.role.scale || 1; return this.beh === 'dog' ? 22 : (this.gaitRun() ? 44 : 32) * s; }
 
     sayLine(kind, dur, chance) {
       if (chance !== undefined && Math.random() > chance) return;
@@ -115,7 +119,7 @@
       this.w.moveCircle(this, ux * sp * dt, uy * sp * dt, this.r, 'npc');
       const moved = Math.hypot(this.x - ox, this.y - oy);
       this.moving = moved / Math.max(dt, 1e-4);
-      this.walk += moved * 0.05;
+      this.walk += moved / this.strideD();
       if (moved < sp * dt * 0.25) { this.stuckT += dt; if (this.stuckT > 1.2) { this.stuckT = 0; if (this.goal) this.goTo(this.goal[0], this.goal[1]); if (!this.path) return true; } }
       else this.stuckT = 0;
       // slipping
@@ -260,6 +264,8 @@
       this.laughCool = Math.max(0, this.laughCool - dt); this.calm = Math.max(0, this.calm - dt); this.spotCool = Math.max(0, this.spotCool - dt);
       this.jump = Math.max(0, this.jump - dt * 3); this.kick = Math.max(0, this.kick - dt * 3); this.happy = Math.max(0, this.happy - dt);
       this.annoy = Math.max(0, this.annoy - dt * 0.15);
+      // ease the stride in and out so legs settle to standing instead of freezing mid-step
+      this.gaitK = (this.gaitK || 0) + (Math.min(1, this.moving / 35) - (this.gaitK || 0)) * Math.min(1, dt * 9);
       this.stateT -= dt;
       // npcZone events
       const room = w.roomOf(this.x, this.y);
@@ -517,8 +523,6 @@
       const st = this.state;
       const facing = Math.sin(this.a), faceX = Math.cos(this.a);
       const back = facing < -0.35;
-      const mv = Math.min(1, this.moving / 50);
-      const sw = Math.sin(this.walk * 2.2) * 4 * mv;
       const jumpY = Math.sin(this.jump * Math.PI) * 8 + (this.happy > 0 ? Math.abs(Math.sin(t * 9)) * 3 : 0);
       ctx.save();
       // slipped: lying on the floor
@@ -526,7 +530,7 @@
         const k = U.clamp((2.4 - this.stateT) * 5, 0, 1);
         U.ellipse(ctx, x, y + 2, 20 * s, 7, 'rgba(20,15,10,0.22)');
         ctx.translate(x, y); ctx.rotate((Math.cos(this.slipA || 0) >= 0 ? -1 : 1) * Math.PI / 2 * k); ctx.translate(-x, -y + 6 * k);
-        this.drawBody(ctx, x, y, s, L, 0, false, t, 'stand', 0);
+        this.drawBody(ctx, x, y, s, L, null, false, t, 'stand', 0);
         ctx.restore();
         for (let i = 0; i < 3; i++) { const an = t * 5 + i * 2.1; U.shape(ctx, [['t', '✶', x + Math.cos(an) * 14, y - 24 + Math.sin(an) * 4, '#ffd34d', 10]]); }
         return;
@@ -547,7 +551,7 @@
       }
       U.ellipse(ctx, x, y + 1, 10 * s, 4.5 * s, 'rgba(20,15,10,0.22)');
       ctx.translate(0, -jumpY);
-      this.drawBody(ctx, x, y, s, L, sw, back, t, pose, faceX);
+      this.drawBody(ctx, x, y, s, L, this.gait(s), back, t, pose, faceX);
       ctx.restore();
       if (this.held && !(pose === 'lie')) {
         // held item drawn near hand
@@ -569,20 +573,69 @@
         ctx.strokeStyle = '#888'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(x - 9, y - 12); ctx.lineTo(x + 9, y - 12); ctx.stroke();
       }
     }
-    drawBody(ctx, x, y, s, L, sw, back, t, pose, faceX) {
+    // Stride state for this frame. Each foot is planted for part of the cycle (sliding back under the body at
+    // ground speed) and swings forward with a lift for the rest; the two feet are half a cycle apart.
+    gait(s) {
+      const k = this.gaitK === undefined ? Math.min(1, (this.moving || 0) / 35) : this.gaitK;
+      const run = this.gaitRun(), D = this.strideD();
+      const duty = run ? 0.42 : 0.6; // share of the cycle a foot is on the ground (running has a flight phase)
+      const S = (run ? 16 : 15) * s * k; // foot travel relative to the hip
+      const ux = Math.cos(this.a), uy = Math.sin(this.a);
+      const ph = ((this.walk % 1) + 1) % 1;
+      const foot = (p) => {
+        p = ((p % 1) + 1) % 1;
+        if (p < duty) return { f: S / 2 - S * (p / duty), lift: 0 };
+        const u = (p - duty) / (1 - duty), e = u * u * (3 - 2 * u);
+        return { f: -S / 2 + S * e, lift: Math.sin(Math.PI * u) * (run ? 5.5 : 3.2) * s * k };
+      };
+      // body: up and down twice a cycle (high over the planted leg when walking, in the air when running),
+      // a little side-to-side weight shift, and a forward lean when running
+      const bob = k * (run ? 1.9 : 1.1) * s * (0.5 + 0.5 * Math.cos(4 * Math.PI * (ph - (run ? 0.46 : duty / 2))));
+      const sway = k * 0.7 * s * Math.sin(2 * Math.PI * (ph - duty / 2));
+      return { k, run, D, ux, uy, ph, feet: [foot(ph), foot(ph + 0.5)], bob, sway, lean: run ? 1.6 * s * k : 0 };
+    }
+    drawBody(ctx, x, y, s, L, gt, back, t, pose, faceX) {
       const OUT = U.OUT;
       const sit = pose === 'sit';
       const legH = (sit ? 6 : 13) * s, torsoH = 15 * s, torsoW = 15 * s, headR = 7 * s;
-      const hipY = y - legH;
+      const G = gt || { k: 0, run: false, ux: Math.cos(this.a || 0), uy: Math.sin(this.a || 0), ph: 0, feet: [{ f: 0, lift: 0 }, { f: 0, lift: 0 }], bob: 0, sway: 0, lean: 0 };
+      // the upper body rides on the hips; the feet stay on the ground
+      const perpX = -G.uy;
+      const bx = x + perpX * G.sway + G.ux * G.lean, bob = sit ? 0 : G.bob;
+      const hipY = y - legH - bob;
+      x = bx;
       // legs
       if (sit) {
         U.rr(ctx, x - 6 * s, hipY - 1, 5 * s, 9 * s, 2, L.pants, OUT, 1);
         U.rr(ctx, x + 1 * s, hipY - 1, 5 * s, 9 * s, 2, L.pants, OUT, 1);
       } else {
-        const k = this.kick > 0 ? Math.sin(this.kick * Math.PI) * 8 : 0;
-        U.rr(ctx, x - 6 * s, hipY + sw * 0.4, 5 * s, legH - sw * 0.4, 2, L.pants, OUT, 1);
-        U.rr(ctx, x + 1 * s + k * 0.5, hipY - sw * 0.4 - k * 0.6, 5 * s, legH + sw * 0.4, 2, L.pants, OUT, 1);
-        ctx.fillStyle = '#2b2522'; ctx.fillRect(x - 6.5 * s, y - 3 + sw * 0.3, 6 * s, 3); ctx.fillRect(x + 0.5 * s + k * 0.5, y - 3 - sw * 0.3 - k * 0.6, 6 * s, 3);
+        const kick = this.kick > 0 ? Math.sin(this.kick * Math.PI) : 0;
+        const spread = 3.4 * s * (0.55 + 0.45 * Math.abs(G.uy)); // legs line up one behind the other when walking sideways
+        const legs = [-1, 1].map((side, i) => {
+          const ft = G.feet[i];
+          let f = ft.f, lift = ft.lift;
+          if (side === 1 && kick) { f += kick * 5 * s; lift += kick * 8 * s; }
+          const fx = (x - perpX * G.sway - G.ux * G.lean) + side * spread + G.ux * f;
+          const fy = y + G.uy * f * 0.8 + side * 1.1 * s * Math.abs(G.ux) - lift;
+          return { side, hx: x + side * spread, hy: hipY, fx, fy, lift };
+        });
+        legs.sort((a, b) => a.fy + a.lift - (b.fy + b.lift)); // far leg first
+        const segL = legH * (1 + 0.07 * G.k);
+        for (const lg of legs) {
+          const dx = lg.fx - lg.hx, dy = lg.fy - lg.hy, d = Math.hypot(dx, dy) || 1;
+          const pts = [[lg.hx, lg.hy]];
+          if (d < segL) { // bend the knee forward, in the walking direction
+            let nx = -dy / d, ny = dx / d; const dot = nx * G.ux + ny * G.uy;
+            if (dot < 0) { nx = -nx; ny = -ny; }
+            const h = Math.sqrt(Math.max(0, (segL / 2) ** 2 - (d / 2) ** 2)) * Math.min(1, Math.abs(dot) * 1.3);
+            pts.push([lg.hx + dx / 2 + nx * h, lg.hy + dy / 2 + ny * h]);
+          }
+          pts.push([lg.fx, lg.fy - 1.2 * s]);
+          limb(ctx, pts, 4.6 * s, L.pants);
+          // shoe: toe points where they face; a lifted foot tips its toe down and looks a little shorter
+          const toe = faceX * 1.6 * s, sw = 6 * s * (1 - 0.22 * Math.min(1, lg.lift / (3 * s)));
+          U.rr(ctx, lg.fx - sw / 2 + toe, lg.fy - 2.6, sw, 3.2, 1.4, '#2b2522', null, 0);
+        }
       }
       // torso
       const ty = hipY - torsoH + 2;
@@ -603,14 +656,24 @@
         if (acc.includes('stickers')) { U.ellipse(ctx, x - 3, ty + 6, 1.6, 1.6, '#e06666'); U.ellipse(ctx, x + 3, ty + 9, 1.6, 1.6, '#6fa8dc'); }
         if (acc.includes('radio')) { ctx.fillStyle = '#222'; ctx.fillRect(x - torsoW / 2 + 1, ty + 3, 3, 5); }
       }
-      // arms
-      const armSw = this.state === 'chase' ? Math.sin(this.walk * 2.2) * 5 : sw * 0.5;
-      const flail = this.state === 'startled' ? -8 : 0;
+      // arms: swing opposite to the leg on the same side, bend when running, fly up when startled
       const armC = coat ? '#fbfbfb' : L.top;
-      U.rr(ctx, x - torsoW / 2 - 3.5 * s, ty + 2 + flail - armSw * 0.5, 4 * s, 12 * s, 2, armC, OUT, 1);
-      U.rr(ctx, x + torsoW / 2 - 0.5 * s, ty + 2 + flail + armSw * 0.5, 4 * s, 12 * s, 2, armC, OUT, 1);
-      U.ellipse(ctx, x - torsoW / 2 - 1.5 * s, ty + 14 * s + flail - armSw * 0.5, 2.2 * s, 2.2 * s, this.skin);
-      U.ellipse(ctx, x + torsoW / 2 + 1.5 * s, ty + 14 * s + flail + armSw * 0.5, 2.2 * s, 2.2 * s, this.skin);
+      const startled = this.state === 'startled';
+      for (const side of [-1, 1]) {
+        const sx = x + side * (torsoW / 2 + 0.6 * s), sy = ty + 3 * s;
+        let ex, ey, hx, hy;
+        if (startled) { ex = sx + side * 4 * s; ey = sy - 1 * s; hx = sx + side * 4.5 * s; hy = sy - 7 * s; }
+        else {
+          const opp = G.feet[side === -1 ? 1 : 0]; // the other leg's foot: forward together
+          const swing = (G.k ? opp.f / ((G.run ? 16 : 15) * s / 2 || 1) : 0) * (G.run ? 4.2 : 3.2) * s * G.k;
+          const ax = G.ux * swing, ay = G.uy * swing * 0.6;
+          ex = sx + ax * 0.45 + side * 0.4 * s; ey = sy + 6 * s + ay * 0.45;
+          const bend = G.run ? (2.5 + Math.max(0, swing) * 0.5) * s * G.k : 0;
+          hx = sx + ax + side * 0.6 * s - G.ux * bend * 0.4; hy = sy + 11.5 * s + ay - bend;
+        }
+        limb(ctx, [[sx, sy], [ex, ey], [hx, hy]], 4 * s, armC);
+        U.ellipse(ctx, hx, hy, 2.2 * s, 2.2 * s, this.skin);
+      }
       // head
       const hy = ty - headR + 1;
       U.ellipse(ctx, x, hy, headR, headR, this.skin, OUT, 1.2);
@@ -666,9 +729,19 @@
       const jumpY = Math.sin(this.jump * Math.PI) * 6;
       U.ellipse(ctx, x, y + 1, 13, 5, 'rgba(20,15,10,0.22)');
       ctx.save(); ctx.translate(x, y - jumpY); ctx.scale(dir, 1);
-      const sw = Math.sin(this.walk * 3) * 3 * mv;
-      ctx.fillStyle = U.shade(c, -0.2);
-      for (const [lx, ph] of [[-8, 1], [-4, -1], [5, -1], [9, 1]]) { ctx.fillRect(lx - 1.5, -8 + sw * ph * 0.3, 3, 8 - sw * ph * 0.3); }
+      // trot: diagonal pairs move together; each paw plants, then swings forward with a lift
+      const k = this.gaitK === undefined ? mv : this.gaitK, ph = this.walk;
+      for (const [lx, off, far] of [[-8, 0, 1], [9, 0, 0], [-4, 0.5, 0], [5, 0.5, 1]]) {
+        const p = (((ph + off) % 1) + 1) % 1;
+        let f, lift = 0;
+        if (p < 0.55) f = 4 - 8 * (p / 0.55);
+        else { const u = (p - 0.55) / 0.45; f = -4 + 8 * u * u * (3 - 2 * u); lift = Math.sin(Math.PI * u) * 2.6; }
+        f *= k; lift *= k;
+        const col = far ? U.shade(c, -0.32) : U.shade(c, -0.18);
+        const kx = lx + f * 0.55 + (lx < 0 ? -1 : 1) * lift * 0.35;
+        limb(ctx, [[lx, -9], [kx, -4.5 - lift * 0.5], [lx + f, -1 - lift]], 3, col);
+        U.ellipse(ctx, lx + f + 0.8, -0.8 - lift, 2, 1.3, U.shade(c, -0.4));
+      }
       // tail
       const wag = Math.sin(t * (this.state === 'chase' ? 22 : 8)) * 0.6;
       ctx.save(); ctx.translate(-11, -12); ctx.rotate(-0.8 + wag); U.rr(ctx, -1.5, -9, 3, 10, 1.5, c, U.OUT, 1); ctx.restore();
@@ -685,11 +758,19 @@
       if (this.held) this.drawHeldIcon(ctx, x + dir * 20, y - 16 - jumpY);
     }
   }
+  // a rounded limb (outline, then colour) through a list of points
+  function limb(ctx, pts, w, color) {
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]);
+    for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+    ctx.strokeStyle = U.OUT; ctx.lineWidth = w + 1.8; ctx.stroke();
+    ctx.strokeStyle = color; ctx.lineWidth = w; ctx.stroke();
+  }
   CG.NPC = NPC;
   CG.drawNpcPortrait = (ctx, roleId, x, y, scale, t) => {
     const fake = Object.create(NPC.prototype);
     const role = CG.ROLES[roleId];
-    Object.assign(fake, { role, beh: role.behavior, look: Object.assign({}, role.look), x: 0, y: 0, a: Math.PI / 2, moving: 30, walk: t * 30, state: 'idle', jump: 0, kick: 0, happy: 0, joyT: 0, annoy: 0, say: '', skin: CG.SKINS[1], hair: CG.HAIRS[1], hairStyle: 0, seat: null, wheelchair: false, held: null, stateT: 0 });
+    Object.assign(fake, { role, beh: role.behavior, look: Object.assign({}, role.look), x: 0, y: 0, a: Math.PI / 2, moving: 30, gaitK: 1, walk: t * 1.3, state: 'idle', jump: 0, kick: 0, happy: 0, joyT: 0, annoy: 0, say: '', skin: CG.SKINS[1], hair: CG.HAIRS[1], hairStyle: 0, seat: null, wheelchair: false, held: null, stateT: 0 });
     if (role.behavior === 'patient') Object.assign(fake.look, CG.PATIENT_LOOKS[0]);
     ctx.save(); ctx.translate(x, y); ctx.scale(scale, scale); fake.draw(ctx, t); ctx.restore();
   };

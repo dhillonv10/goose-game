@@ -798,7 +798,15 @@
   // ---------------- items ----------------
   W.itemNeeded = function (id) {
     const has = (v) => v === id || (Array.isArray(v) && v.includes(id));
-    for (const t of this.tasks.list) if (!t.done && t.m && (has(t.m.item) || has(t.m.holds))) return true;
+    const def = CG.ITEMS[id] || {};
+    for (const t of this.tasks.list) {
+      if (t.done || !t.m) continue;
+      if (has(t.m.item) || has(t.m.holds)) return true;
+      // tasks that need a kind of item rather than a named one: a blade to cut, something to bonk with, a banana to peel
+      if (t.ev === 'cut' && def.tool === 'cut') return true;
+      if (t.ev === 'bonk' && def.tool === 'bonk') return true;
+      if (t.ev === 'slip' && t.m.cause === 'banana' && (id === 'banana' || id === 'banana_peel')) return true;
+    }
     for (const n of this.npcs) if (n.beh === 'patient' && n.wishes.includes(id)) return true;
     if ((id === 'keycard' || id === 'key_ring') && this.doors.length) return true;
     return false;

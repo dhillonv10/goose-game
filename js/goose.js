@@ -133,10 +133,13 @@
       const sw = Math.sin(this.walk * U.TAU) * 6 * moving;
       for (const side of [-1, 1]) {
         const f = side * sw;
-        const [fx, fy] = P(f, side * 5, 0);
+        // the foot swinging forward lifts off the ground and tips its toes down a little; the other stays planted
+        const lift = Math.max(0, side * Math.cos(this.walk * U.TAU)) * 3.2 * moving;
+        const [fx, fy] = P(f, side * 5, lift);
         const [kx, ky] = P(f * 0.5, side * 4, bodyH - 3);
         ctx.strokeStyle = '#e8891f'; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.moveTo(kx, ky); ctx.lineTo(fx, fy - 1); ctx.stroke();
-        const [t1x, t1y] = P(f + 6, side * 5 - 3, 0), [t2x, t2y] = P(f + 6, side * 5 + 3, 0);
+        const toeL = 6 - lift * 0.45;
+        const [t1x, t1y] = P(f + toeL, side * 5 - 3, lift * 0.6), [t2x, t2y] = P(f + toeL, side * 5 + 3, lift * 0.6);
         ctx.beginPath(); ctx.moveTo(fx, fy); ctx.lineTo(t1x, t1y); ctx.lineTo(t2x, t2y); ctx.closePath();
         ctx.fillStyle = '#f29a2e'; ctx.fill(); ctx.strokeStyle = U.OUT; ctx.lineWidth = 1; ctx.stroke();
         if (side === 1) { ctx.fillStyle = '#3d85c6'; ctx.fillRect(kx - 2.5, ky + 2, 5, 3); } // hospital wristband

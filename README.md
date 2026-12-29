@@ -59,7 +59,7 @@ cd tools && npm test
 | Command (in `tools/`) | What it checks |
 |---|---|
 | `node validate.js` | every floor spec: layout, props, tasks, reachability (`--dump <id>` prints a floor's map) |
-| `node regress.js` | 10 regression tests for fixed bugs and requested behaviour (`--list`, `--only name`) |
+| `node regress.js` | 11 regression tests for fixed bugs and requested behaviour (`--list`, `--only name`) |
 | `node mobile.js` | phone and tablet layouts, touch controls, safe areas |
 | `node smoke.js --secs 12` | plays every floor with a random bot and reports runtime errors |
 | `node taskbot.js` | a scripted bot completes every floor's Care Plan (`--only id`) |
