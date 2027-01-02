@@ -4,7 +4,7 @@
   const CG = window.CG;
   const KEY = 'codegoose_save_v1';
   const blank = () => ({
-    v: 1, name: '', settings: { master: 0.8, sfx: 0.9, music: 0.55, musicOn: true, shake: true, touch: 'auto', hints: true, minimap: true, muted: false, autoRun: true, btnPos: 'center', keyline: true },
+    v: 1, name: '', settings: { master: 0.8, sfx: 0.9, music: 0.55, musicOn: true, shake: true, touch: 'auto', hints: true, minimap: true, muted: false, autoRun: true, keyline: true, zoom: 1 },
     levels: {}, // id -> { best, bestTime, stars, done, plays }
     boards: {}, // id -> [{ name, score, time, stars, date }]
     rush: [],   // [{ name, score, floors, date }]

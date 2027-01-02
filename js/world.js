@@ -114,7 +114,13 @@
       if (x !== undefined) this.floater(x, y - 50, label + ' +' + pts, '#ff8fb8');
     }
     floater(x, y, text, color) { this.floaters.push({ x, y, text, color, t: 0 }); if (this.floaters.length > 40) this.floaters.shift(); }
-    toast(text, kind) { this.toasts.push({ text, kind: kind || 'info', t: 0 }); if (this.toasts.length > 5) this.toasts.shift(); }
+    // A toast's age starts at 0. On a phone news is shown one item at a time, in the task strip, so one that
+    // arrives while another is up waits its turn: it starts with a negative age and is not shown until that runs out.
+    toast(text, kind) {
+      const last = this.toasts[this.toasts.length - 1], wait = CG.Input && CG.Input.usingTouch && last;
+      this.toasts.push({ text, kind: kind || 'info', t: wait ? Math.min(0, last.t - 2.4) : 0 });
+      if (this.toasts.length > 5) this.toasts.shift();
+    }
     say(ent, text, dur) { if (!text) return; ent.say = text; ent.sayT = dur || 2.4; }
 
     onTaskDone(t) {

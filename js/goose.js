@@ -53,6 +53,8 @@
       if (this.stepAcc > 26) { this.stepAcc = 0; CG.Audio.play('step', { v: crouch ? 0.3 : 1 }); w.onGooseStep(this); }
 
       if (I.hit('honk') && this.honkCool <= 0) this.honk(flap);
+      // touch: keeping HONK held is a big honk (it waits out the cooldown of the tap that started it)
+      if (I.once && I.once.bighonk && this.honkCool <= 0) { I.once.bighonk = false; this.honk(true); }
       if (I.hit('grab')) { this.peckT = 0.22; w.gooseGrab(this); }
       if (I.hit('use') && this.useCool <= 0) w.gooseUse(this);
       if (flap && !wasFlap) w.gooseFlap(this);

@@ -42,7 +42,7 @@
   role('receptionist', 'Receptionist', 'staff', { top: '#c27ba0', pants: '#3b3b4f', acc: ['badge', 'headset'] },
     { stationary: true, station: ['reception_desk', 'welcome_desk', 'desk', 'counter'], startle: 0.95, lines: { spot: ['Do you have an appointment?', 'Sir, this is a waiting room.', 'Please take a number, goose.'], chase: ['That\'s my stamp!', 'I need that for check-in!'] } });
   role('greeter', 'Volunteer Greeter', 'staff', { top: '#f1c232', pants: '#3b3b4f', acc: ['badge', 'vest'] },
-    { speed: 55, chase: 120, startle: 1, lines: { spot: ['Welcome to Halcyon Pines! Oh. A goose.', 'Can I help you find... the exit?'] } });
+    { speed: 55, chase: 120, startle: 1, lines: { spot: ['Welcome to ' + CG.HOSPITAL.short + '! Oh. A goose.', 'Can I help you find... the exit?'] } });
   role('valet', 'Valet Attendant', 'staff', { top: '#cc4125', pants: '#222', hat: 'cap', hatC: '#cc4125', acc: ['vest'] },
     { station: ['parking_booth'], chase: 150, lines: { spot: ['No parking for geese!', 'Ticket, please. Hey!'] } });
   role('security', 'Security Officer', 'guard', { top: '#1c2b4a', pants: '#1c2b4a', hat: 'cap', hatC: '#1c2b4a', acc: ['badge', 'radio'] },

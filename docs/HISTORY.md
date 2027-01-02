@@ -9,7 +9,7 @@ What the owner asked for, in order, and what was built in response. Newest at th
 > is drawn and navigates, characters it can interact with, instruments to cause chaos, break things, get
 > scalpels, and an inventory of things you'd find in a cancer center and its clinics. Then build it, no shortcuts.
 
-Built as an **original** game, *CODE GOOSE — Mischief at Halcyon Pines Cancer Institute*, with its own goose,
+Built as an **original** game, *CODE GOOSE — On the Loose at Featherstone Memorial Cancer Center* (first called *Mischief at Halcyon Pines Cancer Institute*; renamed in section 8), with its own goose,
 characters, art and music. The design is in `docs/DESIGN.md` (pillars, controls, systems, NPCs, items, tasks,
 scoring, the floor list and architecture). The tone was set here: chaos for the staff and their stuff,
 comfort for the patients.
@@ -112,4 +112,68 @@ any blade for cut tasks, anything to bonk with) didn't protect those items, so a
 both bananas could never open the elevator. Those items now respawn like named ones. The taskbot's snatch
 step also stands behind its target now (snatching only works from behind), which removed its last
 intermittent misses.
+
+## 8. The phone version redone, and a new name
+
+> The mobile version works, but the controls (grab, run and the rest) take up so much of the screen that I
+> can't see what's going on. Look at how other people handle screen space in phone games. The goose feels too
+> far away. And change the name of the hospital: don't say "mischief".
+
+**What others do.** Apple's [game-controls guidance](https://developer.apple.com/design/human-interface-guidelines/game-controls)
+says to show and hide virtual controls to match the moment, to fold functions into one control (walk and
+sprint on one stick), to put the stick wherever the thumb lands, and to keep frequent controls at least
+44×44 pt. Epic's [mobile guidance for Fortnite](https://dev.epicgames.com/documentation/fortnite/designing-for-mobile-in-fortnite)
+says no more than five or six controls on screen at once, HUDs that expand and collapse, primary actions in
+the bottom corners, and contextual actions rather than a button for everything. Writing on camera design
+([Scroll Back](https://www.gamedeveloper.com/design/scroll-back-the-theory-and-practice-of-cameras-in-side-scrollers))
+recommends showing more of the way ahead than behind, moved gently. Players already know
+[pinch to zoom](https://www.gamedeveloper.com/game-platforms/designing-better-controls-for-the-touchscreen-experience).
+
+**What changed.** Measured on an iPhone 13 held sideways, the old view was zoomed to 0.74 and the goose
+could be hidden under the USE button. Now:
+
+- The camera is about 1.7× closer on phones (zoom 1.16 to 1.5 by screen), leans toward where the goose is
+  heading, and can be pinched or set with a slider. Desktop is unchanged.
+- Seven permanent buttons plus a fixed joystick and four top buttons became four small see-through buttons
+  and one ⏸. RUN folded into the stick; USE appears only with a tool and says what the tool does; GRAB says
+  what it will do; holding HONK is the big honk; the Care Plan strip and the little map are their own buttons.
+- The HUD is one slim row. Controls and HUD together cover 8 to 13% of a phone screen, and the middle is clear.
+- While this was being built the owner added: *"just make sure that text or popups or controls don't get right
+  in the middle of gameplay."* So on a phone nothing pops up over the floor at all. News (a task done, the
+  floor's name, a tip) takes the place of the task strip in the top row for a moment, one item at a time, with
+  the how-to hint in brackets dropped and the points kept whole. The stick tip sits in the bottom-left corner,
+  "turn sideways" is a small chip under the top row, the held item's name shows for 2.5 s and then only the
+  GRAB button carries it, and the room banner is off on every touch screen (the little map names the room).
+  On desktop the room banner moved up from 38% to 24% of the screen, and steps below the toasts if several are
+  up. `regress.js clear-middle` fails if anything enters the middle 40% of a phone or tablet screen.
+- The "bottom-middle buttons" setting from section 4 went away with the old layout (old saves ignore it).
+
+**The name.** The hospital is now **Featherstone Memorial Cancer Center** and the tagline is "On the Loose
+at". The name lives in one place, `CG.HOSPITAL` in `js/util.js` (plus the `<title>` and description in
+`index.html`), so it is a one-line change next time. A search found no real cancer center by that name.
+
+**Five review rounds** followed, as asked. What they found and fixed:
+
+1. *Whole suite.* Clean, after the old tests were rewritten for the new layout.
+2. *Independent code review.* The open Care Plan faded to a ghost when the goose headed right, and lay over
+   the steering side so a thumb on it did nothing: on a phone it now stays solid, and a touch on it folds it
+   and carries on as the steering thumb. Two thumbs landing together counted as a pinch and killed the stick:
+   a pinch now needs the fingers to really spread and a non-steering finger to move, and the stick is handed
+   back when a pinch ends. On desktop the "BEING CHASED!" label had slipped under the toasts. Smaller: the
+   score pill wrapped at 10,000 points, the stick ring flashed in the corner on release, GRAB said "HONK" at
+   a microphone, and the rotate hint never showed if a floor began in landscape.
+3. *Screen sizes.* 35 sizes from 280 px wide to a 12.9" iPad, each in its busiest state. Toasts ran under
+   the little map on an upright iPad, the map covered the score on a 280 px phone, and a 480×320 screen
+   pushed a toast off the edge. The room banner and rotate hint also sat on top of the toasts in portrait.
+4. *Random play.* A script mashes fingers, pauses, rotates, changes settings and restarts floors, then checks
+   nothing is stuck. It turned up no stuck input, and prompted a safety net: a new first finger always
+   reclaims the stick, so a lost "finger up" can never leave it dead.
+5. *Second independent review, of the touch code.* A resting thumb that drifted could still turn two thumbs
+   into a pinch; a third finger could re-pair a pinch and make the zoom jump; the full map did not close if it
+   was opened while steering; the rotate hint replayed after pause, rotate, resume; a pinch cut short by a
+   pause was not saved; the HONK button hopped 8 px during a big honk (a class name clashed with the menus');
+   a quick tap straight after a big honk was big too; and switching touch controls on in Options showed no
+   stick hint. All fixed, each with a test. The pinch rule that came out of it is in `CLAUDE.md`.
+
+Then the "nothing in the middle" pass above, and the whole suite once more on the finished code.
 

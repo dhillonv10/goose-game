@@ -4,6 +4,9 @@
   const CG = window.CG;
   const U = CG.U, esc = U.esc;
   const $ = (s, r) => (r || document).querySelector(s);
+  // what the GRAB button says beside a thing the goose can work (short enough for the button; never "HONK", which is the button next door)
+  const BTN_VERB = { alarm: 'SET OFF', sprinkler: 'TURN ON', walkway: 'REVERSE', faucet: 'TURN', vend: 'VEND', piano: 'PLAY', copier: 'START', tv: 'FIDDLE', light: 'FLIP', light_box: 'FLIP', whiteboard: 'DOODLE', phone: 'RING', steam: 'VENT', spin: 'SPIN', aquarium: 'TAP', bell: 'RING', pa: 'USE MIC', squirt: 'SQUIRT', confetti: 'FIRE', curtain: 'TUG', scale: 'WEIGH', barrier: 'TOGGLE', scatter: 'SCATTER', splash: 'SPLASH', elevator: 'RIDE' };
+  const TOOL_SHORT = { mop: 'MOP', amplify: 'MEGA', inflate: 'INFLATE', release: 'RELEASE', confetti: 'POP', light: 'LIGHT' }; // tool names that fit on a touch button
   const VERB = { alarm: 'Set off', sprinkler: 'Turn on', walkway: 'Reverse', faucet: 'Turn on/off', vend: 'Dispense from', piano: 'Play', copier: 'Start', tv: 'Fiddle with', light: 'Flip', light_box: 'Flip', whiteboard: 'Scribble on', phone: 'Ring', steam: 'Vent', spin: 'Start', aquarium: 'Tap', bell: 'Ring', pa: 'Honk into', squirt: 'Squirt', confetti: 'Fire', curtain: 'Tug', scale: 'Stand on', barrier: 'Toggle', scatter: 'Scatter', splash: 'Splash in', elevator: 'Take' };
   const STAR = (n, of) => { of = of || 3; n = Math.max(0, Math.min(of, n | 0)); return '★'.repeat(n) + '☆'.repeat(of - n); };
 
@@ -34,19 +37,29 @@
             <div class="combo" id="hCombo"><div class="bar"><i id="hComboBar"></i></div><span id="hComboTxt"></span></div>
           </div>
           <div class="hud-plan panel" id="hPlan"></div>
-          <div class="hud-held panel" id="hHeld"></div>
-          <div class="hud-hint" id="hHint"></div>
+          <div class="hud-mid">
+            <div class="hud-chase" id="hChase">BEING CHASED!</div>
+            <div class="hud-held panel hidden" id="hHeld"></div>
+            <div class="hud-hint empty" id="hHint"></div>
+            <div class="hud-toasts" id="hToasts"></div>
+            <div id="rotateHint">↻ Turn sideways for a bigger view</div>
+          </div>
           <div class="hud-keys" id="hKeys"></div>
-          <div class="hud-toasts" id="hToasts"></div>
           <div class="hud-banner" id="hBanner"></div>
-          <div class="hud-chase" id="hChase">BEING CHASED!</div>
           <div class="hud-btns" id="hBtns"><button data-hud="map" title="Full map (M)">🗺️ Map <kbd>M</kbd></button><button data-hud="options" title="Options (Enter)">⚙️ Options <kbd>Enter</kbd></button></div>
-          <div id="rotateHint">↻ Turn your phone sideways for a bigger view</div>
         </div>`;
       this.screen = $('#screen', root);
       this.hud = $('#hud', root);
       this.h = {}; for (const id of ['hFloor', 'hScore', 'hChaos', 'hJoy', 'hTime', 'hCombo', 'hComboBar', 'hComboTxt', 'hPlan', 'hHeld', 'hHint', 'hKeys', 'hToasts', 'hBanner', 'hChase']) this.h[id] = $('#' + id, root);
-      this.h.hPlan.addEventListener('click', () => this.togglePlan());
+      this.h.hPlan.addEventListener('click', () => { if (this.planTap) this.planTap = false; else this.togglePlan(); });
+      // On a phone the open list lies over the steering side of the screen. A touch on it folds it and carries
+      // straight on as the steering thumb, so the list is never in the way of a getaway.
+      this.h.hPlan.addEventListener('pointerdown', (e) => {
+        this.planTap = false;
+        if (!CG.Input.usingTouch || !this.planOpen || e.pointerType === 'mouse') return;
+        this.foldPlan(); this.planTap = true; // (the click that may follow this touch must not open it again)
+        if (CG.Input.stickStart) CG.Input.stickStart(e);
+      });
       for (const b of root.querySelectorAll('[data-hud]')) b.addEventListener('click', (e) => {
         e.stopPropagation(); if (CG.Main.state !== 'play') return;
         if (b.dataset.hud === 'options') CG.Main.act('options'); else CG.Main.renderer.showMap = !CG.Main.renderer.showMap;
@@ -72,7 +85,7 @@
         <div class="title-wrap">
           <canvas id="titleGoose" width="360" height="240"></canvas>
           <h1 class="logo">CODE <span>GOOSE</span></h1>
-          <div class="tag">Mischief at <b>Halcyon Pines Cancer Institute</b></div>
+          <div class="tag">${esc(CG.HOSPITAL.tag)} <b>${esc(CG.HOSPITAL.name)}</b></div>
           <div class="menu">
             <button data-act="select">${cleared ? 'Continue the Campaign' : 'Start the Campaign'}</button>
             <button data-act="rush">Goose Rush <small>3 random floors · 3 min each</small></button>
@@ -83,7 +96,7 @@
             <button data-act="credits">Credits</button>
           </div>
           <div class="foot">${CG.LEVELS.length} floors · ${cleared} cleared · ${CG.Save.starsTotal()}/${CG.LEVELS.length * 3} ★ · campaign score ${U.fmt(CG.Save.campaignTotal())}</div>
-          <div class="foot small">An original game. Halcyon Pines is a fictional hospital. Staff get the chaos; patients only ever get joy.</div>
+          <div class="foot small">An original game. ${esc(CG.HOSPITAL.short)} is a fictional hospital. Staff get the chaos; patients only ever get joy.</div>
           <div class="credit">Made with <span class="heart">&lt;3</span> in Pasadena · by <b>Vik Dhillon</b></div>
         </div>`, 'title');
       const c = $('#titleGoose'); const ctx = c.getContext('2d');
@@ -153,14 +166,14 @@
       const sl = (k, label) => `<label class="sl">${label}<input type="range" min="0" max="1" step="0.05" value="${s[k]}" data-set="${k}"></label>`;
       const tg = (k, label) => `<label class="tg"><input type="checkbox" ${s[k] ? 'checked' : ''} data-set="${k}"> ${label}</label>`;
       const fsOk = !!(document.fullscreenEnabled || document.webkitFullscreenEnabled);
-      this.show(`<div class="modal options"><h1>Options</h1><p class="small sub">Floor ${w.spec.num}: ${esc(w.spec.name)} · press <kbd>Enter</kbd> or <kbd>Esc</kbd> to go back</p>
+      this.show(`<div class="modal options"><h1>Options</h1><p class="small sub">Floor ${w.spec.num}: ${esc(w.spec.name)}${CG.Input.usingTouch ? '' : ' · press <kbd>Enter</kbd> or <kbd>Esc</kbd> to go back'}</p>
         <div class="optgrid">
           <div class="panel"><h3>🔊 Sound</h3>${tg('muted', 'Mute everything')}${sl('master', 'Master volume')}${sl('music', 'Music volume')}${sl('sfx', 'Sound effects')}${tg('musicOn', 'Music on')}</div>
           <div class="panel"><h3>🗺️ Map &amp; view</h3>
-            <button data-act="fullmap" class="wide">Show the full floor map <small>(M)</small></button>
+            <button data-act="fullmap" class="wide">Show the full floor map${CG.Input.usingTouch ? '' : ' <small>(M)</small>'}</button>
             ${tg('minimap', 'Corner minimap')}${tg('hints', 'Interaction hints')}${CG.Input.usingTouch ? '' : tg('keyline', 'Key guide along the bottom')}${tg('shake', 'Screen shake')}
             ${CG.Input.usingTouch ? tg('autoRun', 'Run when the stick is pushed all the way') : ''}
-            ${CG.Input.usingTouch ? `<label class="tg">Action buttons <select data-set="btnPos"><option value="center" ${s.btnPos !== 'right' ? 'selected' : ''}>Bottom middle</option><option value="right" ${s.btnPos === 'right' ? 'selected' : ''}>Bottom right</option></select></label>` : ''}
+            <label class="sl">Camera <small>far ↔ close</small><input type="range" min="${CG.Input.ZMIN}" max="${CG.Input.ZMAX}" step="0.05" value="${CG.Input.zoom()}" data-set="zoom"></label>
             ${fsOk ? '<button data-act="fullscreen" class="wide">Toggle fullscreen</button>' : ''}</div>
         </div>
         <div class="menu row">
@@ -183,11 +196,11 @@
       this.show(`<div class="page narrow"><div class="pagehead"><button data-act="${back || 'title'}" class="back">◀ Back</button><h1>Credits</h1><div class="sp"></div></div>
         <div class="panel center">
           <h2 class="logo small">CODE <span>GOOSE</span></h2>
-          <p><b>Mischief at Halcyon Pines Cancer Institute</b></p>
+          <p><b>${esc(CG.HOSPITAL.tag)} ${esc(CG.HOSPITAL.name)}</b></p>
           <p class="credit big-credit">Made with <span class="heart">&lt;3</span> in Pasadena</p>
           <p>Created by <b>Vik Dhillon</b></p>
           <p class="small">Game design, code, art and music are original and generated in the browser: no images, no samples, no build step.
-          Halcyon Pines and everyone in it are fictional. In this game the staff get the chaos and the patients only ever get joy.</p>
+          ${esc(CG.HOSPITAL.short)} and everyone in it are fictional. In this game the staff get the chaos and the patients only ever get joy.</p>
           <p class="small">${CG.LEVELS.length} floors across ${new Set(CG.LEVELS.map((l) => l.wing)).size} wings · ${CG.ITEM_ORDER.length} items · ${Object.keys(CG.PROPS).length} kinds of furniture and gadgets · ${Object.keys(CG.ROLES).length} characters</p>
         </div></div>`, 'scroll');
     },
@@ -197,10 +210,10 @@
         <div class="menu">
           <button data-act="resume">Resume</button>
           ${CG.Main.rush ? '' : '<button data-act="restart">Restart floor</button>'}
-          <button data-act="options">Options <small>(Enter)</small></button>
+          <button data-act="options">Options${CG.Input.usingTouch ? ' <small>sound, camera, map</small>' : ' <small>(Enter)</small>'}</button>
           <button data-act="howto-pause">Controls</button>
           <button data-act="quit">${CG.Main.rush ? 'Abandon Goose Rush' : 'Quit to floor select'}</button>
-        </div><p class="small">Esc resumes · Enter opens Options</p></div>`, 'dim', { noFocus: true });
+        </div>${CG.Input.usingTouch ? '' : '<p class="small">Esc resumes · Enter opens Options</p>'}</div>`, 'dim', { noFocus: true });
     },
     taskItems(w) {
       return w.tasks.list.map((t) => `<li class="${t.done ? 'done' : ''} ${t.bonus ? 'bonus' : ''}">${t.done ? '✔' : t.bonus ? '★' : '☐'} ${esc(t.t)}${t.n > 1 && !t.done ? ` <small>${t.ev === 'chaos' ? U.fmt(t.c) + '/' + U.fmt(t.n) : t.c + '/' + t.n}</small>` : ''}</li>`).join('');
@@ -263,7 +276,7 @@
         const items = CG.ITEM_ORDER.filter((id) => CG.ITEMS[id].cat === cat);
         return `<section><h2>${cat} <small>${items.filter((i) => d.ledger[i]).length}/${items.length}</small></h2><div class="items">` + items.map((id) => {
           const it = CG.ITEMS[id], got = d.ledger[id];
-          return `<div class="item ${got ? '' : 'unk'}" title="${got ? esc(it.desc) : 'Not found yet'}"><img src="${iconURL(id, 40)}" alt=""><div><b>${got ? esc(it.name) : '???'}</b>${got && it.tool ? `<span class="tool">${esc(CG.TOOLS[it.tool])}</span>` : ''}<p>${got ? esc(it.desc) : 'Pick it up somewhere in Halcyon Pines.'}</p></div></div>`;
+          return `<div class="item ${got ? '' : 'unk'}" title="${got ? esc(it.desc) : 'Not found yet'}"><img src="${iconURL(id, 40)}" alt=""><div><b>${got ? esc(it.name) : '???'}</b>${got && it.tool ? `<span class="tool">${esc(CG.TOOLS[it.tool])}</span>` : ''}<p>${got ? esc(it.desc) : 'Pick it up somewhere in ' + esc(CG.HOSPITAL.short) + '.'}</p></div></div>`;
         }).join('') + '</div></section>';
       }).join('');
       this.show(`<div class="page"><div class="pagehead"><button data-act="title" class="back">◀ Back</button><h1>Goose Ledger</h1><div class="sp"></div></div>
@@ -277,7 +290,7 @@
             <tr><td>Space</td><td>HONK</td></tr><tr><td>Q / L (hold)</td><td>Flap wings: knocks things over, honk is bigger</td></tr>
             <tr><td>E / J</td><td>Grab, drop, drag, peck, press buttons</td></tr><tr><td>F / K</td><td>Use the item in your beak</td></tr>
             <tr><td>Tab</td><td>Show/hide Care Plan</td></tr><tr><td>M</td><td>Full floor map</td></tr><tr><td>Enter</td><td>Options: sound, map, minimap</td></tr><tr><td>Esc / P</td><td>Pause</td></tr></table></div>
-          <div class="panel"><h3>Gamepad and touch</h3><p>A grab · B honk · X use · Y flap · LB crouch · RB run · Start pause · Back care plan.</p><p><b>Phones and tablets:</b> put your thumb anywhere on the left side of the screen and drag to waddle. Push the stick all the way to run. HONK and GRAB are the big buttons on the right. RUN and SNEAK are toggles. ⚙️ opens Options, 🗺️ the map, 📋 the Care Plan. Turn the phone sideways for the best view.</p>
+          <div class="panel"><h3>Gamepad and touch</h3><p>A grab · B honk · X use · Y flap · LB crouch · RB run · Start pause · Back care plan.</p><p><b>Phones and tablets:</b> put your thumb anywhere on the left side of the screen and drag to waddle; the stick appears under your thumb. Push it all the way to run. HONK and GRAB sit by your right thumb: GRAB lights up and names what it will do, and a third button appears when the thing in your beak can be used. Keep HONK held for a big honk. SNEAK is a toggle. Pinch with two fingers to bring the camera closer or further away. Tap the Care Plan for the full list, the little map for the full map, and ⏸ for Pause and Options. Turn the phone sideways for the best view.</p>
             <h3>Scoring</h3><p><b>Chaos</b> comes from startling staff, slips, snatches, breaking things, stashing loot in your nest and gadget mayhem. Quick chains build a <b>combo</b> up to ×4. Doing the same trick again is worth less each time.</p><p><b>Joy</b> comes from patients. Honk and they laugh. Bring them what's in their thought bubble and their day gets better.</p></div>
           <div class="panel"><h3>Tips</h3><ul>
             <li>Staff chase you if you carry their things or anything sharp. Drop it, or outrun them.</li>
@@ -296,7 +309,7 @@
       this.show(`<div class="page narrow"><div class="pagehead"><button data-act="${back || 'title'}" class="back">◀ Back</button><h1>Settings</h1><div class="sp"></div></div>
         <div class="panel">${tg('muted', 'Mute everything')}${sl('master', 'Master volume')}${sl('sfx', 'Sound effects')}${sl('music', 'Music')}${tg('musicOn', 'Music on')}${tg('shake', 'Screen shake')}${tg('hints', 'Show interaction hints')}${tg('keyline', 'Key guide along the bottom (keyboard)')}${tg('minimap', 'Corner minimap')}${tg('autoRun', 'Touch: run when the stick is pushed all the way')}
           <label class="tg">Touch controls <select data-set="touch"><option value="auto" ${s.touch === 'auto' ? 'selected' : ''}>Auto</option><option value="on" ${s.touch === 'on' ? 'selected' : ''}>Always</option><option value="off" ${s.touch === 'off' ? 'selected' : ''}>Never</option></select></label>
-          <label class="tg">Action buttons <select data-set="btnPos"><option value="center" ${s.btnPos !== 'right' ? 'selected' : ''}>Bottom middle</option><option value="right" ${s.btnPos === 'right' ? 'selected' : ''}>Bottom right</option></select></label></div>
+          <label class="sl">Camera <small>far ↔ close</small><input type="range" min="${CG.Input.ZMIN}" max="${CG.Input.ZMAX}" step="0.05" value="${CG.Input.zoom()}" data-set="zoom"></label></div>
         <div class="panel"><h3>Progress</h3>
           <p><label>Name for high scores <input id="nameSet" maxlength="12" value="${esc(CG.Save.data.name || '')}"></label></p>
           <button data-act="resetData" class="danger">Erase all progress and scores</button>
@@ -312,20 +325,50 @@
 
     // ---------------- HUD ----------------
     togglePlan() { this.planOpen = !this.planOpen; this.planOpenT = performance.now(); this.last.plan = null; },
+    foldPlan() { if (this.planOpen) { this.planOpen = false; this.last.plan = null; } },
     // HUD panels fade out of the way while the goose is behind them
     updatePeek(w) {
       const R = CG.Main.renderer; if (!R || !R.view) return;
-      if (!this.peekEls) this.peekEls = ['.hud-tl', '.hud-plan', '.hud-held', '.hud-keys'].map((s) => this.root.querySelector(s)).filter(Boolean);
-      if (!this.peekRects || (this.peekT = (this.peekT || 0) + 1) > 12) {
+      if (!this.peekEls) this.peekEls = ['.hud-tl', '.hud-plan', '.hud-held', '.hud-keys'].map((s) => this.root.querySelector(s)).concat(document.querySelector('#touch .tbtns')).filter(Boolean);
+      if (!this.peekRects || this.peekRects.length !== this.peekEls.length || (this.peekT = (this.peekT || 0) + 1) > 12) {
         this.peekT = 0;
         this.peekRects = this.peekEls.map((e) => { const r = e.getBoundingClientRect(); return r.width > 0 ? r : null; });
       }
       const g = w.goose, z = R.cam.z, gx = (g.x - R.view.x0) * z, gy = (g.y - 16 - R.view.y0) * z, pad = 26 * z;
       this.peekEls.forEach((e, i) => {
         const r = this.peekRects[i];
-        const behind = !!r && gx > r.left - pad && gx < r.right + pad && gy > r.top - pad && gy < r.bottom + pad * 1.4;
+        // (on a phone the whole list was opened on purpose, to be read: it stays solid until it folds again)
+        const keep = e === this.h.hPlan && this.planOpen && CG.Input.usingTouch;
+        const behind = !!r && !keep && gx > r.left - pad && gx < r.right + pad && gy > r.top - pad && gy < r.bottom + pad * 1.4;
         if (e.classList.contains('peek') !== behind) e.classList.toggle('peek', behind);
       });
+    },
+    // Touch buttons follow the goose: GRAB names what it would do right now (and lights up when there is something
+    // to do), USE only shows up with a tool in the beak, RUN only when "push the stick to run" is switched off.
+    updateTouch(w) {
+      const I = CG.Input; if (!I.usingTouch || !I.setBtn) return;
+      const g = w.goose, it = g.held, near = w.hint;
+      let label = 'GRAB', icon = '✋', hot = false;
+      if (g.drag) { label = 'LET GO'; hot = true; }
+      else if (it) { label = 'DROP'; icon = `<img src="${iconURL(it.def.id, 36)}" alt="">`; hot = true; }
+      else if (near) {
+        const o = near.obj; hot = true;
+        if (near.kind === 'npcItem') label = 'SNATCH';
+        else if (near.kind === 'dyn') label = o.toppled ? 'SHOVE' : o.def.push ? 'DRAG' : o.def.topple ? 'KNOCK' : 'SMASH';
+        else if (near.kind === 'prop') {
+          if (o.def.recept === 'tube' && !o.def.interact) label = 'AIM';
+          else if (o.def.cut) hot = false; // needs something sharp: pressing does nothing yet
+          else label = BTN_VERB[o.def.interact] || 'USE';
+        }
+      }
+      const tool = it && it.def.tool ? (TOOL_SHORT[it.def.tool] || String(CG.TOOLS[it.def.tool] || 'Use').toUpperCase()) : '';
+      const run = !CG.Save.data.settings.autoRun;
+      const key = label + '|' + (it ? it.def.id : '') + '|' + hot + '|' + tool + '|' + run;
+      if (this.last.touch === key) return;
+      this.last.touch = key;
+      I.setBtn('grab', { label, icon, hot });
+      I.setBtn('use', { off: !tool, label: tool || 'USE', hot: !!tool });
+      I.setBtn('run', { off: !run });
     },
     updateHud(w, dt) {
       const h = this.h, L = this.last;
@@ -333,6 +376,8 @@
       const set = (k, v) => { if (L[k] !== v) { L[k] = v; h[k].textContent = v; } };
       set('hFloor', `Floor ${w.spec.num} · ${w.spec.name}`);
       set('hScore', U.fmt(tot.total));
+      const big = tot.total >= 10000; // (the phone's score pill drops "pts" to make room)
+      if (L.big !== big) { L.big = big; h.hScore.parentNode.classList.toggle('big', big); }
       set('hChaos', U.fmt(tot.chaos)); set('hJoy', U.fmt(tot.joy));
       const tl = w.timeLimit ? Math.max(0, w.timeLimit - w.time) : w.time;
       set('hTime', (w.timeLimit ? '⏱ ' : '') + U.fmtTime(tl));
@@ -345,23 +390,35 @@
       // care plan: a slim strip (next task) by default; Tab / tap shows the full list for a while
       if (this.planOpen && performance.now() - (this.planOpenT || 0) > 12000) { this.planOpen = false; this.last.plan = null; }
       this.updatePeek(w);
-      const key = w.tasks.list.map((t) => (t.done ? 1 : 0) + ':' + t.c).join(',') + (this.planOpen ? 'o' : 'c') + (w.exitOpen ? 'x' : '') + (CG.Input.usingTouch ? 't' : 'k');
+      // On a phone, news (a task done, the floor's name, a tip) takes the strip's place for a moment, one item at
+      // a time, instead of popping up over the floor.
+      let news = null;
+      if (CG.Input.usingTouch && !this.planOpen) for (const t of w.toasts) if (t.t >= 0 && t.t < (t.kind === 'clear' ? 5 : 3)) news = t;
+      const key = w.tasks.list.map((t) => (t.done ? 1 : 0) + ':' + t.c).join(',') + (this.planOpen ? 'o' : 'c') + (w.exitOpen ? 'x' : '') + (CG.Input.usingTouch ? 't' : 'k') + (news ? '|' + news.text : '');
       if (L.plan !== key) {
         L.plan = key;
         const req = w.tasks.required, done = req.filter((t) => t.done).length;
         const touch = CG.Input.usingTouch;
+        h.hPlan.classList.toggle('news', !!news); h.hPlan.dataset.kind = news ? news.kind : '';
         const next = w.tasks.list.filter((t) => !t.done && !t.bonus).slice(0, 1);
         const list = this.planOpen ? w.tasks.list : next.length ? next : w.tasks.bonus.filter((t) => !t.done).slice(0, 1);
         const bonusLeft = w.tasks.bonus.filter((t) => !t.done).length;
         h.hPlan.classList.toggle('collapsed', !this.planOpen);
-        h.hPlan.innerHTML = `<div class="plan-h">CARE PLAN ${done}/${req.length} ${w.exitOpen ? '<b class="go">ELEVATOR OPEN</b>' : ''}<small>${this.planOpen ? (touch ? 'tap: less' : 'Tab: less') : (touch ? '📋 all' : 'Tab: all') + (bonusLeft ? ` · +${bonusLeft}★` : '')}</small></div><ul>` +
+        // touch: one short line ("📋 2/5  ☐ next task"); tap it for the full list
+        const head = touch && !this.planOpen ? `📋 ${done}/${req.length}` : `CARE PLAN ${done}/${req.length}`;
+        if (news) {
+          // "✔ Set off 3 car alarms (how to…)  +300" -> the text without the bracket, and the points in a column of their own
+          // (a floor's name or a tip, kind 'info', is shown as it is: "Operating Room 4 (Robotic)" keeps its bracket)
+          const m = /^(.*?)\s+(\+[\d,]+)$/.exec(news.text), txt = news.kind === 'info' ? news.text : (m ? m[1] : news.text).replace(/\s*\([^)]*\)/g, '').replace(/^★ Bonus: /, '★ ');
+          h.hPlan.innerHTML = `<ul><li><span>${esc(txt)}</span>${m ? `<b>${m[2]}</b>` : ''}</li></ul>`;
+        } else h.hPlan.innerHTML = `<div class="plan-h">${head} ${w.exitOpen ? `<b class="go">${touch && !this.planOpen ? 'EXIT OPEN' : 'ELEVATOR OPEN'}</b>` : ''}<small>${this.planOpen ? (touch ? 'tap: less' : 'Tab: less') : (touch ? 'tap: all' : 'Tab: all') + (bonusLeft ? ` · +${bonusLeft}★` : '')}</small></div><ul>` +
           list.map((t) => `<li class="${t.done ? 'done' : ''} ${t.bonus ? 'bonus' : ''}">${t.done ? '✔' : t.bonus ? '★' : '☐'} ${esc(t.t)}${t.n > 1 && !t.done ? ` <small>${t.ev === 'chaos' ? U.fmt(t.c) + '/' + U.fmt(t.n) : t.c + '/' + t.n}</small>` : ''}</li>`).join('') + '</ul>';
       }
       // held item
       const g = w.goose, it = g.held;
       const heldKey = it ? it.def.id + (it.empty ? 'e' : '') + (it.uses || 0) : g.drag ? 'drag:' + g.drag.def.id : '';
       if (L.held !== heldKey) {
-        L.held = heldKey;
+        L.held = heldKey; this.heldAt = w.time;
         if (it) {
           const tool = it.def.tool ? CG.TOOLS[it.def.tool] : null;
           h.hHeld.innerHTML = `<img src="${iconURL(it.def.id, 36)}" alt=""><div><b>${esc(it.def.name)}</b><small>${esc(it.def.cat)}${it.def.tags.includes('disguise') ? ' · disguise' : ''}${it.def.tags.includes('key') ? ' · opens badge doors' : ''}${it.def.tags.includes('sharp') ? ' · staff chase sharps!' : ''}</small><div class="keys"><kbd>E</kbd> drop ${tool ? `· <kbd>F</kbd> ${esc(tool)}` : ''}</div></div>`;
@@ -369,6 +426,10 @@
         } else if (g.drag) { h.hHeld.innerHTML = `<div><b>Dragging: ${esc(g.drag.def.name)}</b><div class="keys"><kbd>E</kbd> let go</div></div>`; h.hHeld.classList.remove('hidden'); }
         else h.hHeld.classList.add('hidden');
       }
+      // (on a phone the chip only says what was just picked up, then goes: the GRAB button keeps showing the item)
+      if (!(this.heldAt <= w.time)) this.heldAt = w.time;
+      const stale = CG.Input.usingTouch && !!heldKey && w.time - this.heldAt > 2.5;
+      if (L.heldStale !== stale) { L.heldStale = stale; h.hHeld.classList.toggle('stale', stale); }
       // interaction hint
       let hint = '';
       if (CG.Save.data.settings.hints && w.hint && !it && !g.drag) {
@@ -381,7 +442,8 @@
         }
       }
       if (CG.Input.usingTouch && hint) hint = hint.replace(/<kbd>E<\/kbd>/g, '✋').replace(/<kbd>F<\/kbd>/g, '✨');
-      if (L.hint !== hint) { L.hint = hint; h.hHint.innerHTML = hint; h.hHint.style.opacity = hint ? 1 : 0; }
+      if (L.hint !== hint) { L.hint = hint; h.hHint.innerHTML = hint; h.hHint.style.opacity = hint ? 1 : 0; h.hHint.classList.toggle('empty', !hint); }
+      this.updateTouch(w);
       // one-line key guide along the bottom (keyboard players); it follows what the goose is doing
       const showKeys = CG.Save.data.settings.keyline !== false && !CG.Input.usingTouch;
       const keysKey = showKeys ? (it ? 'h:' + it.def.id : g.drag ? 'd' : 'n') + ':' + window.innerWidth : '';
@@ -407,13 +469,17 @@
           else for (let n = el.children.length - 1; n >= 4 && el.scrollWidth > el.clientWidth + 1; n--) el.children[n].style.display = 'none';
         }
       }
-      // toasts
-      const tk = w.toasts.map((t) => t.text).join('|');
-      if (L.toasts !== tk) { L.toasts = tk; h.hToasts.innerHTML = w.toasts.map((t) => `<div class="toast ${t.kind}">${esc(t.text)}</div>`).join(''); }
+      // toasts (desktop; on a phone the task strip shows them, see above)
+      const up = CG.Input.usingTouch ? [] : w.toasts.filter((t) => t.t >= 0);
+      const tk = up.map((t) => t.text).join('|');
+      let lay = false;
+      if (L.toasts !== tk) { L.toasts = tk; lay = true; h.hToasts.innerHTML = up.map((t) => `<div class="toast ${t.kind}">${esc(t.text)}</div>`).join(''); }
       const bn = w.roomBanner ? w.roomBanner.text : '';
-      if (L.banner !== bn) { L.banner = bn; h.hBanner.textContent = bn; h.hBanner.classList.toggle('on', !!bn); }
+      if (L.banner !== bn) { L.banner = bn; lay = true; h.hBanner.textContent = bn; h.hBanner.classList.toggle('on', !!bn); }
       const ch = w.chasing ? 1 : 0;
-      if (L.chase !== ch) { L.chase = ch; h.hChase.classList.toggle('on', !!ch); }
+      if (L.chase !== ch) { L.chase = ch; lay = true; h.hChase.classList.toggle('on', !!ch); }
+      // the room's name flashes well above the goose, and below whatever toasts are up (never across them)
+      if (lay && bn && !CG.Input.usingTouch) h.hBanner.style.top = Math.round(Math.max(window.innerHeight * 0.24, (up.length ? (ch ? 44 : 12) + h.hToasts.offsetHeight + 8 : 0) + h.hBanner.offsetHeight / 2)) + 'px';
     },
   });
 })();

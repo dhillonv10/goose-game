@@ -19,19 +19,26 @@
       this.resize();
     }
     resize() {
-      this.clusterTop = 0;
       const dpr = Math.min(this.dprCap || 2, window.devicePixelRatio || 1);
       const w = this.c.clientWidth || window.innerWidth, h = this.c.clientHeight || window.innerHeight;
       this.cw = w; this.ch = h; this.dpr = dpr;
       this.c.width = Math.round(w * dpr); this.c.height = Math.round(h * dpr);
       this.light.width = Math.ceil(w / 2); this.light.height = Math.ceil(h / 2);
-      // about 20 tiles across on a landscape screen; phones zoom out a little further so you can see what's coming
-      const small = Math.min(w, h) < 500;
-      this.cam.z = U.clamp(Math.min(w / (25 * T), h / (14.5 * T)), small ? 0.62 : 0.9, 2.4);
+      this.applyZoom();
       // safe-area insets (notches, home bars)
       if (!this.probe) { this.probe = document.createElement('div'); this.probe.style.cssText = 'position:fixed;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)'; document.body.appendChild(this.probe); }
       const cs = getComputedStyle(this.probe);
       this.safe = { t: parseFloat(cs.paddingTop) || 0, r: parseFloat(cs.paddingRight) || 0, b: parseFloat(cs.paddingBottom) || 0, l: parseFloat(cs.paddingLeft) || 0 };
+    }
+    // How close the camera sits. With a mouse and keyboard: about 25 tiles across. On touch screens the goose is
+    // held at arm's length, so the view is much closer (about 8.6 tiles across the short side of a phone) and a
+    // bigger screen simply shows more floor. The player's zoom (Options, or a pinch) multiplies either.
+    applyZoom() {
+      const w = this.cw, h = this.ch, m = Math.min(w, h);
+      let z = U.clamp(Math.min(w / (25 * T), h / (14.5 * T)), m < 500 ? 0.62 : 0.9, 2.4);
+      this.close = !!(CG.Input && CG.Input.usingTouch);
+      if (this.close) z = Math.max(z, U.clamp(m / (8.6 * T), 1.15, 1.5));
+      this.cam.z = U.clamp(z * (CG.Input && CG.Input.zoom ? CG.Input.zoom() : 1), 0.5, 3);
     }
     // back at the menus: drop the last floor's canvases
     clearWorld() {
@@ -50,7 +57,7 @@
       this.wallCache = {}; this.itemCache = this.itemCache || {};
       this.buildFloor(world);
       this.buildMinimap(world);
-      const g = world.goose; this.cam.x = g.x; this.cam.y = g.y;
+      const g = world.goose; this.cam.x = g.x; this.cam.y = g.y; this.lead = { x: 0, y: 0 };
     }
 
     // ---------------- what you see outside the building ----------------
@@ -172,13 +179,23 @@
     updateCamera(dt) {
       const w = this.world, g = w.goose, z = this.cam.z;
       const vw = this.cw / z, vh = this.ch / z;
-      let tx = g.x + g.vx * 0.25, ty = g.y - 12 + g.vy * 0.2;
+      // Look ahead. Up close (touch) the view leans well toward where the goose is heading, up to 18% of the
+      // screen at a run, and it eases over slowly so a quick turn doesn't swing the whole floor about.
+      const L = this.lead || (this.lead = { x: 0, y: 0 }), close = this.close;
+      const sp = Math.hypot(g.vx, g.vy), n = Math.min(1, sp / 190) / (sp || 1);
+      // (the camera trails a moving target by speed / FOLLOW, so that much is added back: the lead is a true 18%)
+      const FOLLOW = 6;
+      const lx = close ? g.vx * n * vw * 0.18 + g.vx / FOLLOW : g.vx * 0.25, ly = close ? g.vy * n * vh * 0.18 + g.vy / FOLLOW : g.vy * 0.2;
+      const r = close ? Math.min(1, dt * (sp > 24 ? 2.2 : 1.1)) : 1;
+      L.x += (lx - L.x) * r; L.y += (ly - L.y) * r;
+      let tx = g.x + L.x, ty = g.y - 12 + L.y;
       const mw = w.map.W * T, mh = w.map.H * T;
-      tx = mw <= vw ? mw / 2 : U.clamp(tx, vw / 2, mw - vw / 2);
-      // the camera may drift a little past the top and bottom edges, so the goose is never pinned under the HUD
-      const padT = 70 / z, padB = 50 / z;
+      // the camera may drift a little past the edges, so the goose is never pinned under the HUD
+      // (on touch: the slim top row, the host badge along the bottom and the buttons in the right thumb corner)
+      const padT = (close ? 44 : 70) / z, padB = (close ? 64 : 50) / z, padR = close ? Math.min(170, this.cw * 0.22) / z : 0;
+      tx = mw + padR <= vw ? (mw + padR) / 2 : U.clamp(tx, vw / 2, mw - vw / 2 + padR);
       ty = mh + WH <= vh ? mh / 2 : U.clamp(ty, vh / 2 - WH - padT, mh - vh / 2 + padB);
-      const k = Math.min(1, dt * 6);
+      const k = Math.min(1, dt * FOLLOW);
       this.cam.x += (tx - this.cam.x) * k; this.cam.y += (ty - this.cam.y) * k;
     }
 
@@ -559,31 +576,24 @@
       if (!CG.Save.data.settings.minimap || this.showMap) return;
       const m = this.mini, map = w.map, touch = CG.Input.usingTouch;
       let maxW = Math.min(230, this.cw * (this.cw < 700 ? 0.3 : 0.24)), maxH = Math.min(150, this.ch * 0.26);
+      // touch: a small map in the top row, just left of the pause button (phones), so the play area stays clear
+      const sa = this.safe || { r: 0, b: 0, t: 0, l: 0 };
       if (touch) {
-        // fit between the top buttons and the action-button cluster
-        // the cluster's position only changes on resize; read it rarely (and keep the last good value while it's hidden)
-        if (!this.clusterTop || (this.clusterReadT = (this.clusterReadT || 0) + 1) > 90) {
-          this.clusterReadT = 0;
-          const tb = document.querySelector('#touch .tbtns'), r = tb ? tb.getBoundingClientRect() : null;
-          // buttons in the bottom middle don't sit under the minimap: it only has to clear the corner badge
-          const top = r && r.width ? (r.right > this.cw - 140 ? r.top : this.ch - 70) : 0;
-          if (top > 80) this.clusterTop = top; else if (!this.clusterTop) this.clusterTop = this.ch - 170;
-        }
-        const clusterTop = this.clusterTop;
-        maxH = Math.max(40, Math.min(maxH, clusterTop - (72 + (this.safe ? this.safe.t : 0)) - 12));
+        // (a tablet gets a bigger one when it is wide enough to keep the toasts clear of it; a very narrow
+        // phone gets whatever fits between the score pill and the pause button)
+        const big = Math.min(this.cw, this.ch) >= 600 && this.cw >= 860;
+        maxW = Math.max(40, Math.min(big ? 190 : 128, this.cw * 0.3, this.cw - 224 - sa.l - sa.r)); maxH = Math.min(big ? 120 : 76, this.ch * 0.2);
       }
       const k = Math.min(maxW / m.width, maxH / m.height, 1.4);
       const mw = Math.round(m.width * k), mh = Math.round(m.height * k);
-      const sa = this.safe || { r: 0, b: 0, t: 0 };
-      // bottom-right on desktop, lifted clear of the very corner (hosts like Netlify put a badge there);
-      // on touch screens it sits top-right
-      const x = this.cw - mw - 14 - sa.r;
-      const y = touch ? 74 + sa.t : this.ch - mh - 30 - 58 - sa.b;
+      // bottom-right on desktop, lifted clear of the very corner (hosts like Netlify put a badge there)
+      const x = this.cw - mw - (touch ? 60 : 14) - sa.r;
+      const y = touch ? 24 + sa.t : this.ch - mh - 30 - 58 - sa.b;
       // fade right down while the goose walks behind it
       const gz = this.cam.z, gsx = (w.goose.x - this.view.x0) * gz, gsy = (w.goose.y - 16 - this.view.y0) * gz, pd = 26 * gz;
       const fade = gsx > x - 6 - pd && gsx < x + mw + 6 + pd && gsy > y - 18 - pd && gsy < y + mh + 6 + pd ? 0.18 : 1;
       ctx.save();
-      ctx.globalAlpha = 0.93 * fade;
+      ctx.globalAlpha = (touch ? 0.86 : 0.93) * fade;
       U.rr(ctx, x - 6, y - 18, mw + 12, mh + 24, 8, 'rgba(30,25,20,0.72)', 'rgba(255,240,210,0.5)', 1.5);
       ctx.imageSmoothingEnabled = false; ctx.drawImage(m, x, y, mw, mh); ctx.imageSmoothingEnabled = true;
       ctx.globalAlpha = fade;
@@ -600,7 +610,7 @@
       const v = this.view; ctx.strokeStyle = 'rgba(255,255,255,0.45)'; ctx.strokeRect(x + Math.max(0, v.x0) * s, y + Math.max(0, v.y0) * s, Math.min(mw, (v.x1 - v.x0) * s), Math.min(mh, (v.y1 - v.y0) * s));
       // header: where am I
       ctx.font = 'bold 10px "Trebuchet MS", sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#ffe08a';
-      let label = gr ? gr.label : w.spec.name; const maxTw = mw - 34;
+      let label = gr ? gr.label : w.spec.name; const maxTw = mw - (touch ? 46 : 34);
       while (label.length > 4 && ctx.measureText(label).width > maxTw) label = label.slice(0, -2);
       if (label !== (gr ? gr.label : w.spec.name)) label += '…';
       ctx.fillText('📍 ' + label, x - 1, y - 9);

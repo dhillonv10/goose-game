@@ -70,6 +70,12 @@ function overlap(a, b) { return a && b && a.width && b.width && a.x < b.x + b.wi
       return { hud: r('.hud-tl'), plan: r('#hPlan'), ttop: r('#touch .ttop'), btns, vis: getComputedStyle(document.getElementById('touch')).display, mini: CG.Main.renderer.miniRect };
     });
     out.touchVisible = rects.vis !== 'none';
+    const shown = rects.btns.filter((b) => b.width > 0);
+    const area = shown.concat([rects.hud, rects.plan].filter(Boolean)).reduce((s, r) => s + r.width * r.height, 0);
+    out.controlsPct = +(100 * area / (vw * vh)).toFixed(1);
+    const mid = { x: vw * 0.25, y: vh * 0.2, width: vw * 0.5, height: vh * (vh > vw ? 0.5 : 0.6) }; // portrait: the thumb corner is a bigger share of a narrow screen
+    out.inTheMiddle = shown.concat([rects.hud, rects.plan].filter(Boolean)).filter((r) => overlap(r, mid)).map((r) => r.a || 'hud');
+    out.zoom = await page.evaluate(() => +CG.Main.renderer.cam.z.toFixed(2));
     out.btnsOnScreen = rects.btns.every((b) => b.x >= 0 && b.y >= 0 && b.x + b.width <= vw + 1 && b.y + b.height <= vh + 1);
     out.btnOverlap = []; for (let i = 0; i < rects.btns.length; i++) for (let j = i + 1; j < rects.btns.length; j++) if (overlap(rects.btns[i], rects.btns[j])) out.btnOverlap.push(rects.btns[i].a + '/' + rects.btns[j].a);
     out.hudVsButtons = rects.btns.filter((b) => overlap(b, rects.hud) || overlap(b, rects.plan)).map((b) => b.a);
@@ -81,19 +87,24 @@ function overlap(a, b) { return a && b && a.width && b.width && a.x < b.x + b.wi
     for (let k = 1; k <= 6; k++) { await touch('touchMove', [[sx + k * 6, sy, 1]]); await page.waitForTimeout(16); }
     await page.waitForTimeout(700);
     const g1 = await page.evaluate(() => ({ x: CG.Main.world.goose.x, y: CG.Main.world.goose.y, run: CG.Input.down('run') }));
-    // second finger taps HONK while the stick is held (multi-touch)
+    // all the way = run
+    await touch('touchMove', [[sx + 70, sy, 1]]);
+    await page.waitForTimeout(300);
+    const gRun = await page.evaluate(() => ({ run: CG.Input.down('run'), live: document.getElementById('stick').classList.contains('live') }));
+    // second finger taps HONK while the stick is held (multi-touch), then lifts: the stick must keep steering
     const honk = rects.btns.find((b) => b.a === 'honk');
     const honks0 = await page.evaluate(() => CG.Main.world.stats.honks);
-    await touch('touchMove', [[sx + 70, sy, 1]]);
     await touch('touchStart', [[sx + 70, sy, 1], [honk.x + honk.width / 2, honk.y + honk.height / 2, 2]]);
     await page.waitForTimeout(80);
-    await touch('touchEnd', [[sx + 70, sy, 1]]);
-    await page.waitForTimeout(500);
-    const g2 = await page.evaluate(() => ({ x: CG.Main.world.goose.x, run: CG.Input.down('run'), honks: CG.Main.world.stats.honks }));
+    await touch('touchEnd', [[honk.x + honk.width / 2, honk.y + honk.height / 2, 2]]); // (touchEnd lifts the fingers it names)
+    await page.waitForTimeout(300);
+    const g2 = await page.evaluate(() => ({ x: CG.Main.world.goose.x, ax: CG.Input.axis.x, honks: CG.Main.world.stats.honks, honkUp: !CG.Input.down('honk') }));
     await touch('touchEnd', []);
     await page.waitForTimeout(200);
     out.moved = Math.round(Math.hypot(g1.x - g0.x, g1.y - g0.y));
-    out.ranWhenFull = g2.run && !g1.run;
+    out.ranWhenFull = gRun.run && !g1.run;
+    out.stickShows = gRun.live;
+    out.steersAfterHonk = g2.ax > 0.9 && g2.honkUp;
     out.honkedWhileMoving = g2.honks > honks0;
     out.stopsOnRelease = await page.evaluate(() => CG.Input.axis.x === 0 && CG.Input.axis.y === 0);
     // GRAB button
@@ -110,12 +121,15 @@ function overlap(a, b) { return a && b && a.width && b.width && a.x < b.x + b.wi
       await page.waitForTimeout(150);
       out.miniOpensMap = await page.evaluate(() => CG.Main.renderer.showMap);
       await snap('5map');
-      await page.tap('canvas', { position: { x: vw / 2, y: vh / 2 } }).catch(() => {});
+      await page.touchscreen.tap(vw / 2, vh / 2); // a tap anywhere closes it (the middle belongs to the stick's half or the canvas)
       await page.waitForTimeout(100);
       out.mapCloses = await page.evaluate(() => !CG.Main.renderer.showMap);
     }
-    // ⚙ options
-    await page.tap('#touch .tb[data-a="options"]');
+    // ⏸ is the one menu button on touch: Pause, then Options from there
+    await page.tap('#touch .tb[data-a="pause"]');
+    await page.waitForTimeout(150);
+    out.paused = await page.evaluate(() => CG.Main.state === 'pause');
+    await page.tap('button[data-act="options"]');
     await page.waitForTimeout(150);
     out.options = await page.evaluate(() => CG.Main.state === 'options' && !!document.querySelector('.modal.options'));
     await snap('6options');
@@ -126,11 +140,6 @@ function overlap(a, b) { return a && b && a.width && b.width && a.x < b.x + b.wi
     await page.tap('button[data-act="resume"]');
     await page.waitForTimeout(100);
     out.resumed = await page.evaluate(() => CG.Main.state === 'play');
-    // pause button
-    await page.tap('#touch .tb[data-a="pause"]');
-    await page.waitForTimeout(100);
-    out.paused = await page.evaluate(() => CG.Main.state === 'pause');
-    await page.tap('button[data-act="resume"]');
     // finish the floor quickly (cheat) and enter a name on the results screen with the on-screen keyboard
     await page.evaluate(() => { const w = CG.Main.world; for (const t of w.tasks.list) if (!t.bonus) { t.c = t.n; t.done = true; } w.exitOpen = true; w.score.chaos += 500; w.finish(true); });
     await page.waitForFunction(() => CG.Main.state === 'complete', null, { timeout: 5000 }).catch(() => {});
@@ -139,8 +148,8 @@ function overlap(a, b) { return a && b && a.width && b.width && a.x < b.x + b.wi
     const hasName = await page.$('#nameIn');
     if (hasName) { await page.tap('#nameIn'); await page.keyboard.type('Goosey'); await page.tap('button[data-act="saveName"]'); await page.waitForTimeout(100); out.nameSaved = await page.evaluate(() => (CG.Save.data.boards[CG.Main.levelId] || []).some((r) => r.name === 'Goosey')); }
     out.errors = errs;
-    const bad = !out.credit || !out.touchVisible || !out.btnsOnScreen || out.btnOverlap.length || out.hudVsButtons.length || (Array.isArray(out.miniVsButtons) && out.miniVsButtons.length) ||
-      out.moved < 20 || !out.honkedWhileMoving || !out.stopsOnRelease || !out.options || !out.resumed || !out.paused || !out.complete || errs.length || out.selectScrolls && !out.swipeScrolled ||
+    const bad = !out.credit || !out.touchVisible || out.controlsPct > 14 || out.inTheMiddle.length || !out.btnsOnScreen || out.btnOverlap.length || out.hudVsButtons.length || (Array.isArray(out.miniVsButtons) && out.miniVsButtons.length) ||
+      out.moved < 20 || !out.ranWhenFull || !out.stickShows || !out.steersAfterHonk || !out.honkedWhileMoving || !out.stopsOnRelease || !out.options || !out.resumed || !out.paused || !out.complete || errs.length || out.selectScrolls && !out.swipeScrolled ||
       (rects.mini && (!out.miniOpensMap || !out.mapCloses)) || !out.sliderSaved || !out.sneakToggle || hasName && !out.nameSaved;
     if (bad) fails++;
     console.log((bad ? 'FAIL ' : 'ok   ') + JSON.stringify(out));

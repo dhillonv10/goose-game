@@ -1,4 +1,4 @@
-# CODE GOOSE — Mischief at Halcyon Pines Cancer Institute
+# CODE GOOSE — On the Loose at Featherstone Memorial Cancer Center
 
 An original top-down sandbox stealth-comedy game for the browser. You are a goose loose in a
 fictional comprehensive cancer center and its attached outpatient clinics. Your goal is **chaos**,
@@ -14,7 +14,7 @@ Runs fully in the browser (no server, no build step). High scores and progress l
 
 1. **Readable slapstick.** Every action has a clear, funny result: honk → people jump and drop
    things, wet floors → pratfalls, carts → crashes.
-2. **To-do list gameplay.** Each floor has a "Care Plan" clipboard of mischief tasks plus bonus tasks.
+2. **To-do list gameplay.** Each floor has a "Care Plan" clipboard of chaos tasks plus bonus tasks.
    Finish the required tasks and the elevator opens to the next floor.
 3. **Systems, not scripts.** Tasks are matched against generic world events (`startle`, `slip`,
    `break`, `drop`, `nest`, …), so many tasks can be solved in more than one way.
@@ -27,15 +27,16 @@ Runs fully in the browser (no server, no build step). High scores and progress l
 
 | Action | Keyboard | Gamepad | Touch |
 |---|---|---|---|
-| Move | WASD / Arrows | Left stick | Left joystick |
-| Run | Shift (hold) | RB | RUN |
-| Honk | Space | B | HONK |
-| Grab / drop / peck | E or J | A | GRAB |
-| Use held tool | F or K | X | USE |
+| Move | WASD / Arrows | Left stick | Drag on the left of the screen (a stick appears under the thumb) |
+| Run | Shift (hold) | RB | Push the stick all the way (or a RUN toggle, if switched on in Options) |
+| Honk | Space | B | HONK (hold it for a big honk) |
+| Grab / drop / peck | E or J | A | GRAB (names what it will do) |
+| Use held tool | F or K | X | A button that appears with the tool's verb |
 | Spread wings (scarier honks, knock things over) | Q or L (hold) | Y | FLAP |
-| Sneak (crouch) | C or Ctrl (hold) | LB | SNEAK |
-| Care Plan | Tab | Back | 📋 |
-| Floor map | M | — | 🗺 |
+| Sneak (crouch) | C or Ctrl (hold) | LB | SNEAK (toggle) |
+| Care Plan | Tab | Back | Tap the task strip |
+| Floor map | M | — | Tap the little map |
+| Camera distance | Options slider | — | Pinch |
 | Pause | Esc / P | Start | ⏸ |
 
 ## 3. The goose
@@ -166,18 +167,31 @@ on touch screens; click or tap it for the full map.
 **HUD after launch feedback.** The Care Plan is a slim strip (progress + next task; Tab/📋 for the full list,
 which folds back after 12 s). HUD panels and the minimap fade when the goose walks behind them. Keyboard
 players get a one-line key guide ("Run: Shift · Grab/drag: E · Honk: Space · Big honk: Q+Space …") that
-follows what the goose is holding. Touch action buttons sit bottom-middle (Options can move them right).
-Every floor is open from the start. See `CLAUDE.md` and `docs/HISTORY.md` for details.
+follows what the goose is holding. Every floor is open from the start. See `CLAUDE.md` and `docs/HISTORY.md`
+for details.
 
-**Phones.** Floating joystick on the left half of the screen (push it all the way to run), big HONK and GRAB
-buttons, toggle RUN and SNEAK, top buttons for Care Plan, map, options and pause, safe-area aware layout,
-adaptive render resolution, and an automated device test (`node tools/mobile.js`).
+**Phones (redone; see HISTORY section 8).** The screen belongs to the floor, not the controls:
+
+- *Camera.* About 8.6 tiles across the short side of the screen (roughly 1.7× closer than the desktop view),
+  leaning up to 18% of the screen toward where the goose is heading and easing over slowly. Pinch, or the
+  Camera slider in Options, moves it between 0.6× and 1.4× of that.
+- *Controls.* Four small see-through buttons in the right thumb corner, above the host badge: HONK and GRAB
+  (60 px), FLAP and SNEAK (46 px). GRAB names what it would do and lights up when there is something to do;
+  a third button appears with a tool's verb only while a tool is held; RUN appears only if "push the stick to
+  run" is switched off. The stick is invisible until a thumb lands on the left side. Controls and HUD
+  together cover under 15% of the screen and nothing sits in the middle of it.
+- *HUD.* One slim row along the top: score pill, the next task on one line (tap for the list), the little
+  map and ⏸. News (a task done, the floor's name, a tip) shows in that task strip, one item at a time. A chase
+  warning, the one-line hint and, for a moment, the name of what was picked up sit in a narrow column just
+  under the row. Nothing pops up over the floor: no toasts, no room banner, and the stick tip is in the
+  bottom-left corner.
+- Safe-area aware, adaptive render resolution, and an automated device test (`node tools/mobile.js`).
 
 Floors are numbered by campaign order (`order` in each level spec); there are 62 in total.
 
 ## 9. Campus and floor list (the original 55 floor plans; 62 floors with the ground floor and skywalks)
 
-| # | id | Floor | Wing | Gimmick / headline mischief |
+| # | id | Floor | Wing | Gimmick / headline stunt |
 |---|---|---|---|---|
 | 1 | pav-garage | Parking Garage P2 | Main Pavilion | Tutorial. Valet booth, cones, shuttle stop, ticket machine |
 | 2 | pav-lobby | Grand Atrium Lobby | Main Pavilion | Lobby piano, indoor fountain, donor wall, greeter volunteer, security |

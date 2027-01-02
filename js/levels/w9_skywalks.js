@@ -1,4 +1,4 @@
-/* The Skywalks — glass bridges that link every corner of Halcyon Pines (placed after the Main Pavilion) */
+/* The Skywalks — glass bridges that link every corner of the hospital (placed after the Main Pavilion) */
 (function () {
   'use strict';
   const CG = (typeof window !== 'undefined' ? window : globalThis).CG;

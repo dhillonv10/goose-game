@@ -61,7 +61,7 @@ use the closest existing one and mention it in your report.
 
 ## Tasks
 `{ t: 'Text', ev: 'event', m: { ...match }, n: count, bonus: true?, uniq: 'field'? }`. Write **6 required + 2 bonus**
-per floor, use varied events, and make sure each floor has its own headline mischief.
+per floor, use varied events, and make sure each floor has its own headline stunt.
 
 Counting: for `n > 1`, the events `use alarm magnet nest bonk slip steal break` only count **different**
 objects / people (pecking one walkway three times counts once). Make sure enough exist on the floor.

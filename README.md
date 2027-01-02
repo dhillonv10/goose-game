@@ -1,4 +1,4 @@
-# CODE GOOSE — Mischief at Halcyon Pines Cancer Institute
+# CODE GOOSE — On the Loose at Featherstone Memorial Cancer Center
 
 An original top-down sandbox stealth-comedy game for the browser. You are a goose loose in a fictional
 comprehensive cancer center and its attached clinics. Your goal is **chaos**, aimed at the staff and their
@@ -24,17 +24,22 @@ Then visit http://localhost:8000. Add `#floor=<id>` to jump straight to a floor 
 
 ## Controls
 
-| Action | Keyboard | Touch |
+| Action | Keyboard | Phone or tablet |
 |---|---|---|
-| Move | WASD / arrows | joystick (left half) |
-| Run | Shift | RUN (or push the stick all the way) |
-| Grab / drag / drop | E | GRAB |
-| Use held tool (cut, spill…) | F | USE |
-| Honk / big honk | Space / Q+Space | HONK (+FLAP) |
+| Move | WASD / arrows | drag anywhere on the left of the screen |
+| Run | Shift | push the stick all the way (or a RUN button, in Options) |
+| Grab / drag / drop | E | GRAB (it names what it will do: DROP, SNATCH, KNOCK…) |
+| Use held tool (cut, spill…) | F | a third button appears with the tool's verb (CUT, SPRAY…) |
+| Honk / big honk | Space / Q+Space | HONK / hold HONK |
 | Flap | Q | FLAP |
 | Sneak | C | SNEAK |
-| Care Plan / map / options | Tab / M / Enter | 📋 / 🗺 / ⚙ |
-| Pause | Esc | ⏸ |
+| Care Plan / map | Tab / M | tap the task strip / tap the little map |
+| Camera closer or further | Options slider | pinch with two fingers |
+| Pause, options | Esc, Enter | ⏸ |
+
+On a phone the camera sits about 1.7× closer than on a desktop and leans toward where the goose is heading.
+The controls are four small see-through buttons in the right thumb corner; the stick is invisible until a
+thumb lands.
 
 ## Deploy
 
@@ -59,8 +64,8 @@ cd tools && npm test
 | Command (in `tools/`) | What it checks |
 |---|---|
 | `node validate.js` | every floor spec: layout, props, tasks, reachability (`--dump <id>` prints a floor's map) |
-| `node regress.js` | 11 regression tests for fixed bugs and requested behaviour (`--list`, `--only name`) |
-| `node mobile.js` | phone and tablet layouts, touch controls, safe areas |
+| `node regress.js` | 16 regression tests for fixed bugs and requested behaviour (`--list`, `--only name`) |
+| `node mobile.js` | five phone and tablet cases played with real multi-touch: layout, controls, menus, safe areas |
 | `node smoke.js --secs 12` | plays every floor with a random bot and reports runtime errors |
 | `node taskbot.js` | a scripted bot completes every floor's Care Plan (`--only id`) |
 | `npm run lint` | ESLint over `js/` |

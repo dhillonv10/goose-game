@@ -2,6 +2,8 @@
 (function () {
   'use strict';
   const CG = (typeof window !== 'undefined' ? window : globalThis).CG = (typeof window !== 'undefined' ? window : globalThis).CG || {};
+  // The (fictional) hospital. Change the name here; index.html repeats it in <title> and the description.
+  CG.HOSPITAL = { name: 'Featherstone Memorial Cancer Center', short: 'Featherstone Memorial', tag: 'On the Loose at' };
   const U = (CG.U = {});
 
   U.T = 32;            // tile size in world px

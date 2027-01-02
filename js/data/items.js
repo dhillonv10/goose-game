@@ -330,7 +330,7 @@
     [['rr', -7, -4, 12, 12, 2, '#6aa84f', 1], ['p', [5, 0, 11, -7, 12, -6, 6, 3], '#6aa84f', 1], ['a', -2, -4, 5, 3.3, 6.1, '#4e8a3a', 2]], { tool: 'spray' });
   it('sun_hat', 'Sun Hat', 'Garden', 20, 'fabric disguise', "Wide brim. Nobody suspects a goose in a sun hat.",
     [['e', 0, 2, 11, 5, '#f1d38b', 1], ['e', 0, -1, 6, 5, '#f1d38b', 1], ['r', -6, 0, 12, 2, '#e06666', 0]]);
-  it('pinecone', 'Pinecone', 'Garden', 10, '', 'From the actual Halcyon pines.',
+  it('pinecone', 'Pinecone', 'Garden', 10, '', 'From the pines by the front doors.',
     [['e', 0, 0, 6, 9, '#8b5a2b', 1], ['l', -5, -3, 5, -3, '#5b3a1e', 1], ['l', -6, 1, 6, 1, '#5b3a1e', 1], ['l', -5, 5, 5, 5, '#5b3a1e', 1]]);
   it('koi_food', 'Koi Food', 'Garden', 15, 'food', 'The koi know the sound of this shaker.',
     [['rr', -6, -8, 12, 16, 2, '#f6a04d', 1], ['c', 0, 0, 3, '#e06666']]);

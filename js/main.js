@@ -9,6 +9,7 @@
     state: 'boot', world: null, renderer: null, levelId: null, rush: null, acc: 0, lastTs: 0, result: null,
     boot() {
       const app = document.getElementById('app');
+      document.title = `Code Goose — ${CG.HOSPITAL.tag} ${CG.HOSPITAL.short}`;
       this.canvas = document.getElementById('game');
       this.renderer = new CG.Renderer(this.canvas);
       CG.UI.init(document.getElementById('ui'));
@@ -17,15 +18,15 @@
       // touch laptops: the on-screen buttons appear once the screen is actually touched...
       window.addEventListener('pointerdown', (e) => {
         if (e.pointerType !== 'touch' || CG.Save.data.settings.touch !== 'auto' || I.usingTouch) return;
-        this.touchSeen = true; I.setupTouch(app); I.showTouch(this.state === 'play'); this.touchChanged();
+        this.touchSeen = true; I.setupTouch(app); I.showTouch(this.state === 'play'); this.touchChanged(); if (this.state === 'play') I.teach();
       }, { passive: true, capture: true });
       // ...and go away again when the player walks with the keyboard
       window.addEventListener('keydown', (e) => {
         if (CG.Save.data.settings.touch !== 'auto' || !I.usingTouch || this.touchFirst()) return;
         if (/^(Arrow(Up|Down|Left|Right)|Key[WASD])$/.test(e.code)) { this.touchSeen = false; I.teardownTouch(); this.touchChanged(); }
       });
-      window.addEventListener('resize', () => this.renderer.resize());
-      window.addEventListener('orientationchange', () => setTimeout(() => this.renderer.resize(), 250));
+      window.addEventListener('resize', () => { this.renderer.resize(); this.rotHint(); });
+      window.addEventListener('orientationchange', () => setTimeout(() => { this.renderer.resize(); this.rotHint(); }, 250));
       // first touch anywhere unlocks audio (mobile browsers need a gesture)
       window.addEventListener('pointerdown', () => CG.Audio.init(), { passive: true });
       // tap/click the minimap to open the full map; tap the full map to close it
@@ -52,11 +53,15 @@
       return mq('(pointer: coarse)') || (navigator.maxTouchPoints > 0 && !mq('(any-pointer: fine)'));
     },
     wantTouch() { const s = CG.Save.data.settings; return s.touch === 'on' || (s.touch === 'auto' && (this.touchFirst() || !!this.touchSeen)); },
-    touchChanged() { if (this.renderer) this.renderer.clusterTop = 0; if (CG.UI.last) { CG.UI.last.plan = null; CG.UI.last.held = null; CG.UI.last.hint = null; } },
+    // touch controls came or went: the camera distance, the HUD text and the contextual buttons all depend on it
+    // "Turn your phone sideways": shown once a visit, for a few seconds, the first time a floor is up in portrait
+    rotHint() {
+      if (this.rotT || this.state !== 'play' || !I.usingTouch || !window.matchMedia('(orientation: portrait) and (max-width: 600px)').matches) return;
+      this.rotT = setTimeout(() => document.body.classList.add('rot-seen'), 4500);
+    },
+    touchChanged() { if (this.renderer) this.renderer.applyZoom(); CG.UI.peekEls = null; if (CG.UI.last) { CG.UI.last.plan = null; CG.UI.last.held = null; CG.UI.last.hint = null; CG.UI.last.touch = null; } },
     applySettings() {
       const s = CG.Save.data.settings;
-      // action buttons: bottom middle (default) keeps the bottom-right corner free for host badges
-      document.body.classList.toggle('btn-center', s.btnPos !== 'right');
       // touch controls can be switched on/off live from Settings
       const touchy = this.wantTouch();
       if (touchy && !I.usingTouch) { I.setupTouch(document.getElementById('app')); I.showTouch(this.state === 'play'); }
@@ -68,6 +73,7 @@
     setState(s) {
       this.state = s; I.showTouch(s === 'play');
       document.body.classList.toggle('playing', s === 'play');
+      if (s === 'play') this.rotHint();
       I.latch = {};
       if (s !== 'play' && I.usingTouch) I.resetTouch(true);
     },
@@ -83,13 +89,18 @@
       this.renderer.setWorld(this.world);
       CG.UI.hide(); CG.UI.showHud(true); CG.UI.planOpen = false;
       this.renderer.showMap = false;
-      this.world.toast(spec.name + (I.usingTouch ? ': tap 📋 for the Care Plan and get honking.' : ': check the Care Plan (Tab) and get honking.'), 'info');
+      // touch: the top row has no room for the floor name, so the opening toast carries it (and stays short)
+      this.world.toast(I.usingTouch ? `Floor ${spec.num} · ${spec.name}` : spec.name + ': check the Care Plan (Tab) and get honking.', 'info');
+      if (I.usingTouch && !this.tipped) { this.tipped = true; this.world.toast('Hold HONK: big honk · Pinch: zoom', 'info'); }
       this.setState('play'); this.acc = 0;
-      I.keys = {}; I.latch = {}; if (I.usingTouch) I.resetTouch(false);
+      I.keys = {}; I.latch = {}; I.once = {}; if (I.usingTouch) { I.resetTouch(false); I.teach(); }
       I.prev = Object.assign({}, I.prev, { grab: true, honk: true, use: true, pause: true, options: true, map: true, plan: true, flap: true });
     },
     pause() { if (this.state !== 'play') return; this.setState('pause'); CG.UI.pause(this.world); },
-    resume() { CG.UI.hide(); this.setState('play'); Object.assign(I.prev, { pause: true, grab: true, options: true, map: true, honk: true, use: true }); I.keys.options = false; },
+    resume() {
+      CG.UI.hide(); this.setState('play'); Object.assign(I.prev, { pause: true, grab: true, options: true, map: true, honk: true, use: true }); I.keys.options = false;
+      if (I.teach) I.teach(); // (touch controls may have just been switched on in Options: show where the stick lives)
+    },
     finishLevel() {
       const w = this.world, spec = w.spec;
       this.renderer.showMap = false;

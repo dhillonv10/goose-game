@@ -155,10 +155,13 @@ body.touch .hud-keys { display: none; }
 .toast.task { background: #e4f5dd; }
 .toast.bonus { background: #fff1b8; }
 .toast.clear { background: #a8e6a1; font-size: 16px; }
-.hud-banner { position: absolute; left: 50%; top: 38%; transform: translate(-50%, -50%); font-size: clamp(20px, 3.5vw, 34px); font-weight: 900; color: #fff; text-shadow: 0 3px 0 var(--ink), 0 0 10px rgba(0,0,0,0.5); opacity: 0; transition: opacity 0.4s; letter-spacing: 0.05em; -webkit-text-stroke: 1px var(--ink); }
+.hud-banner { position: absolute; left: 50%; top: 24%; transform: translate(-50%, -50%); font-size: clamp(20px, 3.5vw, 34px); font-weight: 900; color: #fff; text-shadow: 0 3px 0 var(--ink), 0 0 10px rgba(0,0,0,0.5); opacity: 0; transition: opacity 0.4s; letter-spacing: 0.05em; -webkit-text-stroke: 1px var(--ink); }
 .hud-banner.on { opacity: 0.9; animation: banner 2.5s ease-out forwards; }
-.hud-chase { position: absolute; left: 50%; top: 64px; transform: translateX(-50%); font-weight: 900; color: #fff; background: #d9382c; border: 2px solid var(--ink); padding: 3px 12px; border-radius: 8px; opacity: 0; transition: opacity 0.2s; font-size: 13px; }
+.hud-chase { position: absolute; left: 50%; top: 12px; z-index: 1; transform: translateX(-50%); font-weight: 900; color: #fff; background: #d9382c; border: 2px solid var(--ink); padding: 3px 12px; border-radius: 8px; opacity: 0; transition: opacity 0.2s; font-size: 13px; }
 .hud-chase.on { opacity: 1; animation: pulse 0.5s infinite alternate; }
+/* the toasts step down to make room for the warning rather than sitting under it */
+.hud-toasts { transition: top 0.15s; }
+.hud-chase.on ~ .hud-toasts { top: 44px; }
 @keyframes pulse { from { filter: brightness(1); } to { filter: brightness(1.35); } }
 @keyframes drop { from { transform: translateY(-12px); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes banner { 0% { opacity: 0; transform: translate(-50%, -40%); } 15% { opacity: 0.92; transform: translate(-50%, -50%); } 75% { opacity: 0.92; } 100% { opacity: 0; } }
@@ -184,48 +187,124 @@ button.wide { width: 100%; margin: 4px 0 8px; padding: 8px; border: 2px solid va
 @media (max-width: 640px) { .optgrid { grid-template-columns: 1fr; } }
 
 /* ---------- touch ---------- */
+/* Phones first: the play area stays clear. The stick is invisible until a thumb lands, the buttons are small
+   and see-through in the right thumb corner, and the HUD is one slim row along the top. */
 #touch { position: absolute; inset: 0; pointer-events: none; z-index: 5; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
-#touch .tzone { position: absolute; left: 0; top: 70px; bottom: 0; width: 46%; pointer-events: auto; touch-action: none; }
-#touch .stick { position: absolute; left: calc(20px + env(safe-area-inset-left)); bottom: calc(20px + env(safe-area-inset-bottom)); width: 140px; height: 140px; border-radius: 50%; background: rgba(255, 255, 255, 0.12); border: 2px solid rgba(255, 255, 255, 0.35); pointer-events: none; transition: opacity 0.2s; opacity: 0.55; }
-#touch .stick.live { opacity: 1; transition: none; }
-#touch .knob { position: absolute; left: 44px; top: 44px; width: 52px; height: 52px; border-radius: 50%; background: rgba(255, 255, 255, 0.7); border: 2.5px solid var(--ink); box-shadow: 0 2px 0 rgba(0,0,0,0.3); }
-#touch .tbtns { position: absolute; right: calc(12px + env(safe-area-inset-right)); bottom: calc(12px + env(safe-area-inset-bottom)); width: 284px; height: 150px; pointer-events: none; }
-#touch .tb { position: absolute; width: 62px; height: 62px; border-radius: 50%; border: 2.5px solid var(--ink); background: rgba(255, 224, 138, 0.86); font-weight: 900; font-size: 10px; touch-action: none; color: var(--ink); pointer-events: auto; padding: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1; box-shadow: 0 3px 0 rgba(0,0,0,0.35); -webkit-tap-highlight-color: transparent; }
-#touch .tb i { font-style: normal; font-size: 20px; margin-bottom: 2px; }
-#touch .tb.big { width: 78px; height: 78px; background: rgba(255, 255, 255, 0.9); font-size: 11px; }
-#touch .tb.big i { font-size: 26px; }
-#touch .tb.honk { right: 0; bottom: 58px; background: rgba(255, 214, 102, 0.95); }
-#touch .tb.grab { right: 84px; bottom: 0; }
-#touch .tb.use { right: 88px; bottom: 84px; }
-#touch .tb.flap { right: 166px; bottom: 92px; width: 54px; height: 54px; }
-#touch .tb.run { right: 168px; bottom: 22px; width: 54px; height: 54px; background: rgba(200, 225, 255, 0.85); }
-#touch .tb.crouch { right: 230px; bottom: 4px; width: 54px; height: 54px; background: rgba(200, 225, 255, 0.85); }
-#touch .tb.lit { background: #6fd06f !important; }
-#touch .tb.on { transform: scale(0.9); filter: brightness(0.85); box-shadow: none; }
-#touch .ttop { position: absolute; right: calc(10px + env(safe-area-inset-right)); top: calc(10px + env(safe-area-inset-top)); display: flex; gap: 6px; pointer-events: auto; }
-#touch .tb.s { position: static; width: 42px; height: 42px; font-size: 19px; background: rgba(255, 248, 232, 0.88); }
-/* default layout: action buttons in the bottom middle, so the bottom-right corner stays free (host badges live there) */
-body.btn-center #touch .tbtns { right: auto; left: calc(50% - 142px); transform-origin: bottom center; }
-body.btn-center #touch .tzone { width: calc(50% - 150px); }
+#touch .tzone { position: absolute; left: 0; top: 0; bottom: 0; width: 58%; pointer-events: auto; touch-action: none; }
+#touch .stick { position: absolute; left: calc(28px + env(safe-area-inset-left)); bottom: 52px; width: 116px; height: 116px; border-radius: 50%; background: rgba(255, 255, 255, 0.1); border: 2px solid rgba(255, 255, 255, 0.45); pointer-events: none; opacity: 0; transition: opacity 0.3s; }
+#touch .stick.live { opacity: 0.85; transition: none; }
+#touch .knob { position: absolute; left: 33px; top: 33px; width: 46px; height: 46px; border-radius: 50%; background: rgba(255, 255, 255, 0.55); border: 2px solid rgba(40, 30, 25, 0.8); }
+/* first floor of a visit: a ghost of the stick and a one-line tip, until the stick has been used */
+#touch.teach .stick:not(.live) { opacity: 0.55; }
+#touch .tip { position: absolute; left: calc(10px + env(safe-area-inset-left)); bottom: 8px; max-width: min(52%, calc(100vw - 214px - env(safe-area-inset-left))); background: rgba(40, 30, 25, 0.78); color: #fff; font-size: 11px; font-weight: 700; padding: 4px 10px; border-radius: 12px; opacity: 0; transition: opacity 0.3s; pointer-events: none; }
+#touch.teach .tip { opacity: 1; }
+/* action buttons: bottom-right, lifted clear of the host's corner badge (about 175x42, 16px in) */
+#touch .tbtns { position: absolute; right: calc(12px + env(safe-area-inset-right)); bottom: 62px; width: 126px; height: 112px; pointer-events: none; transition: opacity 0.18s; } /* USE and RUN, when shown, sit just left of this box */
+#touch .tbtns.peek { opacity: 0.28; }
+#touch .tb { position: absolute; box-sizing: border-box; width: 46px; height: 46px; min-height: 0; border-radius: 50%; border: 2px solid rgba(40, 30, 25, 0.8); background: rgba(255, 248, 232, 0.55); color: var(--ink); font-weight: 900; font-size: 8px; letter-spacing: 0.03em; touch-action: none; pointer-events: auto; padding: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1; opacity: 0.6; transition: opacity 0.15s, background-color 0.15s; -webkit-tap-highlight-color: transparent; }
+#touch .tb i { font-style: normal; font-size: 18px; line-height: 1; margin-bottom: 1px; display: block; }
+#touch .tb i img { width: 24px; height: 24px; display: block; }
+#touch .tb svg { width: 20px; height: 20px; display: block; margin-bottom: 1px; }
+#touch .tb.big { width: 60px; height: 60px; font-size: 9px; }
+#touch .tb.big i { font-size: 24px; }
+#touch .tb.big i img { width: 30px; height: 30px; }
+#touch .tb.honk { right: 0; bottom: 0; background: rgba(255, 214, 102, 0.7); opacity: 0.78; }
+#touch .tb.grab { right: 66px; bottom: 0; }
+#touch .tb.use { right: 132px; bottom: 4px; width: 52px; height: 52px; }
+#touch .tb.flap { right: 7px; bottom: 66px; }
+#touch .tb.crouch { right: 59px; bottom: 66px; }
+#touch .tb.run { right: 111px; bottom: 66px; }
+#touch .tb.off { display: none; }
+/* lit up: there is something to do right now */
+#touch .tb.hot { opacity: 1; background: rgba(255, 236, 170, 0.96); box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.5); }
+#touch .tb.lit { opacity: 1; background: #6fd06f; }
+#touch .tb.on { opacity: 1; transform: scale(0.92); filter: brightness(0.88); }
+#touch .tb.honk.bigh { transform: scale(1.12); box-shadow: 0 0 0 5px rgba(255, 214, 102, 0.5); }
+#touch .ttop { position: absolute; right: calc(8px + env(safe-area-inset-right)); top: calc(6px + env(safe-area-inset-top)); display: flex; gap: 6px; pointer-events: auto; }
+#touch .tb.s { position: static; width: 38px; height: 38px; opacity: 0.82; background: rgba(255, 248, 232, 0.8); }
+#touch .tb.s svg { width: 18px; height: 18px; margin: 0; fill: var(--ink); }
+/* small phones held sideways: the extra buttons (USE with a tool in the beak, RUN if it is switched on) stack
+   in the corner instead of reaching toward the middle of the screen */
+@media (max-width: 660px) and (orientation: landscape) and (min-height: 281px) {
+  #touch .tbtns { width: 152px; }
+  #touch .tb.flap { right: 4px; }
+  #touch .tb.crouch { right: 54px; }
+  #touch .tb.use { right: 104px; bottom: 66px; width: 46px; height: 46px; }
+  #touch .tb.run { right: -6px; bottom: 114px; } /* (just right of the little map, so they never touch) */
+}
+/* a very short window (a small old phone with the browser's bars showing, or split-screen): one row of
+   buttons so they stay clear of the top row, and only the newest toast */
+@media (max-height: 280px) and (orientation: landscape) {
+  #touch .tbtns { width: 230px; height: 60px; }
+  #touch .tb.flap { right: 132px; bottom: 7px; }
+  #touch .tb.crouch { right: 184px; bottom: 7px; }
+  #touch .tb.use { right: 236px; bottom: 4px; }
+  #touch .tb.run { right: 294px; bottom: 7px; }
+}
+/* tablets: the same corner, a size up */
+@media (min-width: 900px) and (min-height: 600px) { #touch .tbtns { transform: scale(1.25); transform-origin: bottom right; } }
+
 /* HUD panels fade while the goose is behind them */
 #hud .panel { transition: opacity 0.18s; }
 #hud .panel.peek { opacity: 0.16; pointer-events: none; }
 /* slim care plan: header + next task on one line */
 .hud-plan.collapsed li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .hud-plan.collapsed ul { margin-top: 2px; }
-/* on touch the bottom corners belong to the stick and the buttons: held item + hint go top-centre */
-body.touch .hud-held { top: calc(8px + env(safe-area-inset-top)); bottom: auto; left: 50%; transform: translateX(-50%); max-width: min(300px, calc(100vw - 560px)); min-width: 150px; padding: 4px 8px; z-index: 7; }
-body.touch .hud-held img { width: 28px; height: 28px; }
-body.touch .hud-held small { display: none; }
-body.touch .hud-plan { z-index: 7; }
-/* touch landscape: toasts sit at the top, so the room banner goes a little lower (above the goose) */
-body.touch .hud-banner { top: 58%; }
-body.touch .hud-held .keys { display: none; }
-body.touch .hud-hint { top: calc(58px + env(safe-area-inset-top)); bottom: auto; font-size: 12px; max-width: max(180px, calc(100vw - 560px)); white-space: normal; text-align: center; }
-body.touch .hud-hint kbd { display: none; }
-body.touch .hud-toasts { top: 96px; width: max(200px, calc(100vw - 560px)); }
-body.touch .toast { font-size: 11px; padding: 3px 9px; }
-body.touch .hud-chase { top: 58px; }
+/* chase warning, held item, hint and toasts: laid out one by one with a keyboard, one tidy column on touch */
+.hud-mid { display: contents; }
+
+/* ---------- touch HUD: one slim row along the top ---------- */
+/* score and clock: a pill (the floor name and the chaos/joy split are on the pause screen) */
+body.touch #hud .hud-tl { left: calc(8px + env(safe-area-inset-left)); top: calc(6px + env(safe-area-inset-top)); width: 136px; min-width: 0; height: 30px; padding: 0 9px; display: flex; align-items: center; gap: 6px; background: rgba(255, 248, 232, 0.84); box-shadow: none; }
+body.touch #hud .hud-floor { display: none; }
+body.touch #hud .hud-score { font-size: 16px; line-height: 1; white-space: nowrap; }
+body.touch #hud .hud-score.big small { display: none; }
+body.touch #hud .hud-score small { font-size: 9px; opacity: 0.6; }
+body.touch #hud .hud-sub { font-size: 0; margin-left: auto; }
+body.touch #hud .hud-sub .chaos, body.touch #hud .hud-sub .joy { display: none; }
+body.touch #hud #hTime { font-size: 12px; font-weight: 800; opacity: 0.75; }
+body.touch #hud .combo { position: absolute; left: 9px; right: 9px; bottom: 2px; margin: 0; }
+body.touch #hud .combo span { display: none; }
+body.touch #hud .combo .bar { height: 3px; border: 0; background: rgba(40, 30, 25, 0.12); }
+/* care plan: the next task on one line beside the score; tap it for the whole list */
+body.touch #hud .hud-plan { left: calc(152px + env(safe-area-inset-left)); top: calc(6px + env(safe-area-inset-top)); width: auto; max-width: min(300px, calc(100vw - 358px - env(safe-area-inset-left) - env(safe-area-inset-right))); max-height: none; padding: 0 10px; font-size: 11px; z-index: 7; background: rgba(255, 248, 232, 0.84); box-shadow: none; }
+body.touch #hud .hud-plan.collapsed { height: 30px; display: flex; align-items: center; gap: 7px; white-space: nowrap; }
+body.touch #hud .hud-plan.collapsed .plan-h { flex: none; font-size: 11px; letter-spacing: 0; }
+body.touch #hud .hud-plan.collapsed .plan-h small { display: none; }
+body.touch #hud .hud-plan.collapsed ul { margin: 0; min-width: 0; flex: 1; }
+body.touch #hud .hud-plan.collapsed li { padding: 0; }
+/* the whole list opens at the left edge, under the top row, so it stays off the goose */
+body.touch #hud .hud-plan:not(.collapsed) { left: calc(8px + env(safe-area-inset-left)); top: calc(42px + env(safe-area-inset-top)); width: min(290px, calc(100vw - 222px)); max-width: none; padding: 6px 10px; max-height: calc(100vh - 50px); overflow: hidden; background: var(--panel); }
+/* what's in the beak, the hint, warnings and toasts: a small column under the top row */
+body.touch #hud .hud-mid { position: absolute; z-index: 7; left: 50%; top: calc(42px + env(safe-area-inset-top)); transform: translateX(-50%); width: min(290px, calc(100vw - 400px)); display: flex; flex-direction: column; align-items: center; gap: 4px; }
+body.touch #hud .hud-mid > * { position: static; transform: none; margin: 0; max-width: 100%; }
+/* (a touch on the plan always lands on the panel itself, so it can be handed to the stick while the list redraws) */
+body.touch #hud .hud-plan > * { pointer-events: none; }
+body.touch #hud .hud-chase { display: none; opacity: 1; font-size: 11px; padding: 2px 10px; }
+body.touch #hud .hud-chase.on { display: block; }
+body.touch #hud .hud-held { display: flex; gap: 6px; align-items: center; min-width: 0; padding: 2px 10px 2px 6px; font-size: 11px; border-width: 2px; border-radius: 14px; background: rgba(255, 248, 232, 0.86); box-shadow: none; }
+body.touch #hud .hud-held img { width: 20px; height: 20px; }
+body.touch #hud .hud-held small, body.touch #hud .hud-held .keys { display: none; }
+body.touch #hud .hud-hint { font-size: 11px; padding: 3px 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center; }
+body.touch #hud .hud-held.stale { display: none; }
+body.touch #hud .hud-hint.empty { display: none; }
+body.touch #hud .hud-hint kbd { display: none; }
+/* news is shown in the task strip itself, one item at a time, so nothing pops up over the floor */
+body.touch #hud .hud-toasts { display: none; }
+body.touch #hud .hud-plan.news { background: #e4f5dd; }
+body.touch #hud .hud-plan.news[data-kind="bonus"] { background: #fff1b8; }
+body.touch #hud .hud-plan.news[data-kind="clear"] { background: #a8e6a1; }
+body.touch #hud .hud-plan.news[data-kind="info"] { background: rgba(255, 248, 232, 0.96); }
+/* (a long line wraps onto a second small line inside the same 30 px strip rather than being cut short) */
+body.touch #hud .hud-plan.news li { display: flex; align-items: center; gap: 7px; font-weight: 800; white-space: normal; overflow: visible; }
+body.touch #hud .hud-plan.news li span { min-width: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; line-height: 12.5px; }
+body.touch #hud .hud-plan.news li b { flex: none; }
+/* on a phone held sideways news may use the whole gap up to the little map (which is the small one there) */
+@media (orientation: landscape) and (max-height: 599px) {
+  body.touch #hud .hud-plan.news { max-width: calc(100vw - 358px - env(safe-area-inset-left) - env(safe-area-inset-right)); }
+}
+/* the room's name is in the little map's header, so it is never flashed across the floor */
+body.touch #hud .hud-banner { display: none; }
 #rotateHint { display: none; }
 .noscript { color: #fff; padding: 40px; text-align: center; }
 
@@ -235,7 +314,7 @@ body.touch .hud-chase { top: 58px; }
   .hud-score { font-size: 22px; }
   .hud-toasts { width: 70vw; }
 }
-/* phones: compact HUD */
+/* small windows: compact HUD */
 @media (max-width: 760px), (max-height: 500px) {
   .hud-tl { left: calc(8px + env(safe-area-inset-left)); top: calc(8px + env(safe-area-inset-top)); min-width: 0; }
   #hud .panel { padding: 5px 9px; }
@@ -253,30 +332,41 @@ body.touch .hud-chase { top: 58px; }
 }
 @media (max-height: 420px) {
   .hud-plan { top: 72px; max-height: calc(100vh - 250px); overflow: hidden; }
-  #touch .tbtns { transform: scale(0.86); transform-origin: bottom right; }
-  /* short landscape phones: held item + hint tuck in between the score panel and the top buttons */
-  body.touch .hud-held { left: calc(38vw + 34px); transform: none; min-width: 0; max-width: max(110px, calc(62vw - 240px)); font-size: 12px; }
-  body.touch .hud-held img { width: 22px; height: 22px; }
-  body.touch .hud-hint { left: calc(38vw + 34px); transform: none; top: calc(54px + env(safe-area-inset-top)); max-width: max(110px, calc(62vw - 240px)); text-align: left; }
-  body.touch .hud-toasts { top: 140px; width: 50vw; }
-  /* short phones: the minimap header already names the room, so the big banner stays out of the way */
-  body.touch .hud-banner { display: none; }
+}
+/* phones: the open task list reaches under the middle column, so only the toasts stay (on top of it) while it is open */
+@media (max-width: 900px) {
+  body.touch #hud .hud-plan:not(.collapsed) ~ .hud-mid .hud-held, body.touch #hud .hud-plan:not(.collapsed) ~ .hud-mid .hud-hint { display: none; }
+}
+/* very short windows: the column hugs the left (the buttons run along the bottom right), only the newest toast
+   shows, and the open task list lies under the buttons and stick so both still work through it */
+@media (max-height: 280px) and (orientation: landscape) {
+  body.touch #hud .hud-mid { left: calc(8px + env(safe-area-inset-left)); transform: none; align-items: flex-start; width: min(240px, 42vw); }
+  body.touch #hud .hud-mid .hud-held { display: none; }
+  body.touch #hud .hud-plan:not(.collapsed) { z-index: 4; }
+}
+/* small landscape screens: no room for a centred column between the care plan and the map, so it hugs the left */
+@media (orientation: landscape) and (max-width: 560px) {
+  body.touch #hud .hud-mid { left: calc(8px + env(safe-area-inset-left)); transform: none; align-items: flex-start; width: min(240px, 50vw); }
 }
 @media (orientation: portrait) and (max-width: 600px) {
-  body.touch.playing #rotateHint { display: block; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 4; pointer-events: none; background: rgba(40, 30, 25, 0.8); color: #fff; padding: 8px 14px; border-radius: 12px; font-weight: 800; font-size: 13px; text-align: center; animation: fadeHint 4s forwards; }
-  #touch .tbtns { transform: scale(0.82); transform-origin: bottom right; }
+  body.touch.playing:not(.rot-seen) #rotateHint { display: block; pointer-events: none; background: rgba(40, 30, 25, 0.8); color: #fff; padding: 3px 10px; border-radius: 12px; font-weight: 800; font-size: 11px; text-align: center; animation: fadeHint 4s forwards; }
   .hud-plan { width: 52vw; }
-  /* portrait: the top is crowded, so held item, hint and toasts float just above the buttons */
-  body.touch .hud-held { top: auto; bottom: calc(150px + env(safe-area-inset-bottom)); max-width: 70vw; }
-  body.touch .hud-hint { top: auto; bottom: calc(196px + env(safe-area-inset-bottom)); max-width: 80vw; }
-  body.touch .hud-toasts { top: auto; bottom: 240px; width: 80vw; }
-  body.touch .hud-banner { top: 34%; }
-  /* portrait is too narrow for a middle cluster: buttons sit bottom-right, raised clear of the corner badge */
-  body.btn-center #touch .tbtns { left: auto; right: calc(12px + env(safe-area-inset-right)); bottom: calc(64px + env(safe-area-inset-bottom)); transform-origin: bottom right; }
-  body.btn-center #touch .tzone { width: 46%; }
-  body.touch.btn-center .hud-held { bottom: calc(204px + env(safe-area-inset-bottom)); }
-  body.touch.btn-center .hud-hint { bottom: calc(250px + env(safe-area-inset-bottom)); }
-  body.touch.btn-center .hud-toasts { bottom: 294px; }
-  #touch .stick { opacity: 0.3; }
+  /* portrait: the care plan drops to a second row, beside the little map; the column sits under both */
+  body.touch #hud .hud-plan { left: calc(8px + env(safe-area-inset-left)); top: calc(42px + env(safe-area-inset-top)); max-width: calc(100vw - 206px); }
+  body.touch #hud .hud-plan:not(.collapsed) { width: min(290px, calc(100vw - 16px)); }
+  body.touch #hud .hud-mid { top: calc(116px + env(safe-area-inset-top)); width: calc(100vw - 24px); }
+  /* the little map sits further left here: keep it out of the stick's half */
+  #touch .tzone { width: 50%; }
+}
+/* an upright phone has a narrow strip beside the little map, so long news may run to four short lines there */
+@media (orientation: portrait) and (min-width: 341px) and (max-width: 600px) {
+  body.touch #hud .hud-plan.news.collapsed { height: auto; min-height: 30px; padding-top: 3px; padding-bottom: 3px; }
+  body.touch #hud .hud-plan.news li span { -webkit-line-clamp: 4; line-clamp: 4; }
+}
+/* very narrow phones (folded, or the smallest ones): the care plan gets a row of its own under the little map */
+@media (orientation: portrait) and (max-width: 340px) {
+  body.touch #hud .hud-plan { top: calc(112px + env(safe-area-inset-top)); max-width: calc(100vw - 16px); }
+  body.touch #hud .hud-plan:not(.collapsed) { top: calc(112px + env(safe-area-inset-top)); }
+  body.touch #hud .hud-mid { top: calc(148px + env(safe-area-inset-top)); }
 }
 @keyframes fadeHint { 0%, 70% { opacity: 1; } 100% { opacity: 0; } }
